@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Gökada Kâşifleri</string>
+    <string name="menu_subtitle">Gökyüzü Adalarında Yıldız Avı</string>
+    <string name="play_adventure">Macera Oyna</string>
+    <string name="level_one_title">Orman Adaları • Bölüm 1</string>
+    <string name="level_one_subtitle">Zümrüt Çayır</string>
+    <string name="how_to_play">Nasıl Oynanır?</string>
+    <string name="settings_title">Ayarlar</string>
+    <string name="back_label">Geri</string>
+    <string name="skip_tour">Turu Atla</string>
+    <string name="pause_label">Duraklat</string>
+    <string name="jump_label">ZIPLA</string>
+    <string name="dash_label">HIZLAN</string>
+    <string name="camera_turn_left">Kamerayı sola çevir</string>
+    <string name="camera_turn_right">Kamerayı sağa çevir</string>
+    <string name="hero_banner_desc">Gökada Kâşifleri uçan orman adaları illüstrasyonu</string>
+</resources>

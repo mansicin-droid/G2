@@ -1,0 +1,264 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Kid-safe player profile with preset nickname, avatar, and parental safety preferences. Contains zero PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "nickname": { "type": "string" },
+        "avatarId": { "type": "string" },
+        "online": { "type": "boolean" },
+        "appVersion": { "type": "string" },
+        "onlineEnabled": { "type": "boolean" },
+        "freeChatEnabled": { "type": "boolean" },
+        "dailyLimitMinutes": { "type": "integer" },
+        "lastSeenAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "nickname",
+        "avatarId",
+        "online",
+        "appVersion",
+        "onlineEnabled",
+        "freeChatEnabled",
+        "dailyLimitMinutes",
+        "lastSeenAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FriendEntry": {
+      "title": "FriendEntry",
+      "description": "Two-sided parent-approved friend link stored under a user's friends subcollection.",
+      "type": "object",
+      "properties": {
+        "friendUid": { "type": "string" },
+        "nickname": { "type": "string" },
+        "avatarId": { "type": "string" },
+        "pairingId": { "type": "string" },
+        "confirmed": { "type": "boolean" },
+        "freeChatAllowed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "friendUid",
+        "nickname",
+        "avatarId",
+        "pairingId",
+        "confirmed",
+        "freeChatAllowed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BlockedEntry": {
+      "title": "BlockedEntry",
+      "description": "Blocked user entry owned by the parent/user.",
+      "type": "object",
+      "properties": {
+        "blockedUid": { "type": "string" },
+        "nickname": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["blockedUid", "nickname", "createdAt"]
+    },
+    "PairingRateLimit": {
+      "title": "PairingRateLimit",
+      "description": "Tracks failed 3-animal friend code attempts and temporary lockout timestamp.",
+      "type": "object",
+      "properties": {
+        "failedAttempts": { "type": "integer" },
+        "lockedUntil": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["failedAttempts", "updatedAt"]
+    },
+    "FriendPairing": {
+      "title": "FriendPairing",
+      "description": "Single-use 5-minute QR or 3-animal-picture friend pairing code with two-sided approval.",
+      "type": "object",
+      "properties": {
+        "codeType": { "type": "string", "enum": ["qr", "animals"] },
+        "creatorUid": { "type": "string" },
+        "creatorNickname": { "type": "string" },
+        "creatorAvatarId": { "type": "string" },
+        "joinerUid": { "type": "string" },
+        "joinerNickname": { "type": "string" },
+        "joinerAvatarId": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "awaiting_creator", "completed"] },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "codeType",
+        "creatorUid",
+        "creatorNickname",
+        "creatorAvatarId",
+        "status",
+        "expiresAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Parent-monitored friend chat thread header with denormalized memberUids.",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array" },
+        "uid1": { "type": "string" },
+        "uid2": { "type": "string" },
+        "uid1Name": { "type": "string" },
+        "uid2Name": { "type": "string" },
+        "lastMessagePreview": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "memberUids",
+        "uid1",
+        "uid2",
+        "uid1Name",
+        "uid2Name",
+        "lastMessagePreview",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Immutable safe chat message (preset phrase, emoji, or filtered free text when parent-enabled).",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderNickname": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "messageType": { "type": "string", "enum": ["preset", "free_text"] },
+        "body": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "chatId",
+        "senderUid",
+        "senderNickname",
+        "memberUids",
+        "messageType",
+        "body",
+        "createdAt"
+      ]
+    },
+    "MatchRoom": {
+      "title": "MatchRoom",
+      "description": "Version-locked multiplayer room for Quick Match (with 10s Bot backfill) or Friend Co-op.",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string" },
+        "hostNickname": { "type": "string" },
+        "hostAvatarId": { "type": "string" },
+        "guestUid": { "type": "string" },
+        "guestNickname": { "type": "string" },
+        "guestAvatarId": { "type": "string" },
+        "invitedUid": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public", "friends"] },
+        "status": { "type": "string", "enum": ["waiting", "playing", "finished"] },
+        "appVersion": { "type": "string" },
+        "botJoined": { "type": "boolean" },
+        "playerCount": { "type": "integer" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "hostUid",
+        "hostNickname",
+        "hostAvatarId",
+        "visibility",
+        "status",
+        "appVersion",
+        "botJoined",
+        "playerCount",
+        "memberUids",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchPlayerState": {
+      "title": "MatchPlayerState",
+      "description": "Real-time 3D explorer position, stars, and completion sync in a co-op match room.",
+      "type": "object",
+      "properties": {
+        "playerUid": { "type": "string" },
+        "nickname": { "type": "string" },
+        "avatarId": { "type": "string" },
+        "botPlayer": { "type": "boolean" },
+        "memberUids": { "type": "array" },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" },
+        "yawDeg": { "type": "number" },
+        "starsCollected": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "playerUid",
+        "nickname",
+        "avatarId",
+        "botPlayer",
+        "memberUids",
+        "x",
+        "y",
+        "z",
+        "yawDeg",
+        "starsCollected",
+        "completed",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Player profile and parental settings owned strictly by userId."
+    },
+    "/users/{userId}/friends/{friendUid}": {
+      "schema": { "$ref": "#/entities/FriendEntry" },
+      "description": "Parent-approved friends subcollection."
+    },
+    "/users/{userId}/blocked/{blockedUid}": {
+      "schema": { "$ref": "#/entities/BlockedEntry" },
+      "description": "Blocked users subcollection."
+    },
+    "/users/{userId}/rateLimits/{limitId}": {
+      "schema": { "$ref": "#/entities/PairingRateLimit" },
+      "description": "Failed friend-code attempt limiter."
+    },
+    "/friendPairings/{codeId}": {
+      "schema": { "$ref": "#/entities/FriendPairing" },
+      "description": "Ephemeral 5-minute single-use QR or 3-animal friend pairing requests."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "Approved friend chat threads."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Immutable chat messages between approved friends."
+    },
+    "/matchRooms/{roomId}": {
+      "schema": { "$ref": "#/entities/MatchRoom" },
+      "description": "Co-op matchmaking and friend invite rooms."
+    },
+    "/matchRooms/{roomId}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/MatchPlayerState" },
+      "description": "Live 3D coordinates and star counts for room participants and optional Bot."
+    }
+  }
+}

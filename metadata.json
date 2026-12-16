@@ -1,0 +1,6 @@
+{
+  "name": "Gökada Kâşifleri",
+  "description": "6-10 yaş çocuklar için 3D OpenGL ES çok modlu macera oyunu: Gökada Kâşifleri.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

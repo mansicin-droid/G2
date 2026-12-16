@@ -1,0 +1,539 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPairingId(codeId) {
+      return codeId is string && codeId.size() >= 8 && codeId.size() <= 64 &&
+        codeId.matches('^(QR_[a-zA-Z0-9]{8,24}|AN_[a-z]+_[a-z]+_[a-z]+)$');
+    }
+
+    function isSafeNickname(name) {
+      return name is string && name.size() >= 3 && name.size() <= 30;
+    }
+
+    function isSafeAvatar(avatarId) {
+      return avatarId is string && avatarId.size() >= 2 && avatarId.size() <= 30 &&
+        avatarId.matches('^[a-z0-9_]+$');
+    }
+
+    function isSafeVersion(v) {
+      return v is string && v.size() >= 1 && v.size() <= 20;
+    }
+
+    function isMutualFriend(otherUid) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(otherUid)) &&
+        exists(/databases/$(database)/documents/users/$(otherUid)/friends/$(request.auth.uid));
+    }
+
+    function isApprovedFriendPair(uidA, uidB) {
+      return exists(/databases/$(database)/documents/users/$(uidA)/friends/$(uidB)) &&
+        exists(/databases/$(database)/documents/users/$(uidB)/friends/$(uidA));
+    }
+
+    function isBlockedEither(uidA, uidB) {
+      return exists(/databases/$(database)/documents/users/$(uidA)/blocked/$(uidB)) ||
+        exists(/databases/$(database)/documents/users/$(uidB)/blocked/$(uidA));
+    }
+
+    // --- VALIDATION HELPERS ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'nickname', 'avatarId', 'online', 'appVersion',
+          'onlineEnabled', 'freeChatEnabled', 'dailyLimitMinutes',
+          'lastSeenAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'nickname', 'avatarId', 'online', 'appVersion',
+          'onlineEnabled', 'freeChatEnabled', 'dailyLimitMinutes',
+          'lastSeenAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId == userId &&
+        isSafeNickname(data.nickname) &&
+        isSafeAvatar(data.avatarId) &&
+        data.online is bool &&
+        isSafeVersion(data.appVersion) &&
+        data.onlineEnabled is bool &&
+        data.freeChatEnabled is bool &&
+        data.dailyLimitMinutes is int &&
+        data.dailyLimitMinutes >= 0 && data.dailyLimitMinutes <= 240 &&
+        data.lastSeenAt is timestamp && data.lastSeenAt <= request.time &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFriendEntry(data, targetUid, friendUid) {
+      return data.keys().hasAll([
+          'friendUid', 'nickname', 'avatarId', 'pairingId',
+          'confirmed', 'freeChatAllowed', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'friendUid', 'nickname', 'avatarId', 'pairingId',
+          'confirmed', 'freeChatAllowed', 'createdAt', 'updatedAt'
+        ]) &&
+        data.friendUid == friendUid &&
+        friendUid != targetUid &&
+        isSafeNickname(data.nickname) &&
+        isSafeAvatar(data.avatarId) &&
+        isValidPairingId(data.pairingId) &&
+        data.confirmed is bool && data.confirmed == true &&
+        data.freeChatAllowed is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBlockedEntry(data, userId, blockedUid) {
+      return data.keys().hasAll(['blockedUid', 'nickname', 'createdAt']) &&
+        data.keys().hasOnly(['blockedUid', 'nickname', 'createdAt']) &&
+        data.blockedUid == blockedUid &&
+        blockedUid != userId &&
+        isSafeNickname(data.nickname) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidRateLimit(data) {
+      return data.keys().hasAll(['failedAttempts', 'updatedAt']) &&
+        data.keys().hasOnly(['failedAttempts', 'lockedUntil', 'updatedAt']) &&
+        data.failedAttempts is int && data.failedAttempts >= 0 && data.failedAttempts <= 20 &&
+        (!('lockedUntil' in data) || (data.lockedUntil is timestamp && data.lockedUntil <= request.time + duration.value(10, 'm'))) &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFriendPairing(data) {
+      return data.keys().hasAll([
+          'codeType', 'creatorUid', 'creatorNickname', 'creatorAvatarId',
+          'status', 'expiresAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'codeType', 'creatorUid', 'creatorNickname', 'creatorAvatarId',
+          'joinerUid', 'joinerNickname', 'joinerAvatarId',
+          'status', 'expiresAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.codeType in ['qr', 'animals'] &&
+        isValidId(data.creatorUid) &&
+        isSafeNickname(data.creatorNickname) &&
+        isSafeAvatar(data.creatorAvatarId) &&
+        (!('joinerUid' in data) || isValidId(data.joinerUid)) &&
+        (!('joinerNickname' in data) || isSafeNickname(data.joinerNickname)) &&
+        (!('joinerAvatarId' in data) || isSafeAvatar(data.joinerAvatarId)) &&
+        data.status in ['open', 'awaiting_creator', 'completed'] &&
+        data.expiresAt is timestamp &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatThread(data) {
+      return data.keys().hasAll([
+          'memberUids', 'uid1', 'uid2', 'uid1Name', 'uid2Name',
+          'lastMessagePreview', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'memberUids', 'uid1', 'uid2', 'uid1Name', 'uid2Name',
+          'lastMessagePreview', 'createdAt', 'updatedAt'
+        ]) &&
+        data.memberUids is list && data.memberUids.size() == 2 &&
+        isValidId(data.uid1) && isValidId(data.uid2) && data.uid1 != data.uid2 &&
+        data.memberUids[0] == data.uid1 && data.memberUids[1] == data.uid2 &&
+        isSafeNickname(data.uid1Name) && isSafeNickname(data.uid2Name) &&
+        data.lastMessagePreview is string && data.lastMessagePreview.size() <= 180 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, chatId) {
+      return data.keys().hasAll([
+          'chatId', 'senderUid', 'senderNickname', 'memberUids',
+          'messageType', 'body', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'chatId', 'senderUid', 'senderNickname', 'memberUids',
+          'messageType', 'body', 'createdAt'
+        ]) &&
+        data.chatId == chatId &&
+        isValidId(data.senderUid) &&
+        isSafeNickname(data.senderNickname) &&
+        data.memberUids is list && data.memberUids.size() == 2 &&
+        data.messageType in ['preset', 'free_text'] &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 160 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidMatchRoom(data) {
+      return data.keys().hasAll([
+          'hostUid', 'hostNickname', 'hostAvatarId', 'visibility',
+          'status', 'appVersion', 'botJoined', 'playerCount', 'memberUids',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'hostUid', 'hostNickname', 'hostAvatarId',
+          'guestUid', 'guestNickname', 'guestAvatarId', 'invitedUid',
+          'visibility', 'status', 'appVersion',
+          'botJoined', 'playerCount', 'memberUids', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.hostUid) &&
+        isSafeNickname(data.hostNickname) &&
+        isSafeAvatar(data.hostAvatarId) &&
+        (!('guestUid' in data) || isValidId(data.guestUid)) &&
+        (!('guestNickname' in data) || isSafeNickname(data.guestNickname)) &&
+        (!('guestAvatarId' in data) || isSafeAvatar(data.guestAvatarId)) &&
+        (!('invitedUid' in data) || isValidId(data.invitedUid)) &&
+        data.visibility in ['public', 'friends'] &&
+        data.status in ['waiting', 'playing', 'finished'] &&
+        isSafeVersion(data.appVersion) &&
+        data.botJoined is bool &&
+        data.playerCount is int && data.playerCount >= 1 && data.playerCount <= 2 &&
+        data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 2 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMatchPlayer(data, playerId) {
+      return data.keys().hasAll([
+          'playerUid', 'nickname', 'avatarId', 'botPlayer',
+          'memberUids', 'x', 'y', 'z', 'yawDeg',
+          'starsCollected', 'completed', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'playerUid', 'nickname', 'avatarId', 'botPlayer',
+          'memberUids', 'x', 'y', 'z', 'yawDeg',
+          'starsCollected', 'completed', 'updatedAt'
+        ]) &&
+        data.playerUid == playerId &&
+        isSafeNickname(data.nickname) &&
+        isSafeAvatar(data.avatarId) &&
+        data.botPlayer is bool &&
+        data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 2 &&
+        data.x is number && data.y is number && data.z is number && data.yawDeg is number &&
+        data.starsCollected is int && data.starsCollected >= 0 && data.starsCollected <= 3 &&
+        data.completed is bool &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- 1. USERS & SUBCOLLECTIONS ---
+    match /users/{userId} {
+      // Zero stranger search/list; only owner or confirmed mutual friend can get profile
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isMutualFriend(userId));
+      allow list: if false;
+
+      allow create: if isSignedIn() && isValidId(userId) && isOwner(userId) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isSignedIn() && isValidId(userId) && isOwner(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'nickname', 'avatarId', 'online', 'appVersion',
+                         'onlineEnabled', 'freeChatEnabled', 'dailyLimitMinutes',
+                         'lastSeenAt', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && isOwner(userId);
+
+      match /friends/{friendUid} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(friendUid) && isOwner(userId);
+        allow list: if isSignedIn() && isOwner(userId);
+
+        // Two-sided parent approval:
+        // 1) Owner creates their own friend entry referencing an active pairing, OR
+        // 2) Creator completes the pairing atomically in a WriteBatch (getAfter status == 'completed')
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(friendUid) &&
+                         isValidFriendEntry(incoming(), userId, friendUid) &&
+                         !isBlockedEither(userId, friendUid) &&
+                         (
+                           (
+                             isOwner(userId) &&
+                             (
+                               (get(/databases/$(database)/documents/friendPairings/$(incoming().pairingId)).data.creatorUid == userId &&
+                                get(/databases/$(database)/documents/friendPairings/$(incoming().pairingId)).data.joinerUid == friendUid) ||
+                               (get(/databases/$(database)/documents/friendPairings/$(incoming().pairingId)).data.creatorUid == friendUid &&
+                                get(/databases/$(database)/documents/friendPairings/$(incoming().pairingId)).data.joinerUid == userId)
+                             )
+                           ) ||
+                           (
+                             request.auth.uid == friendUid &&
+                             getAfter(/databases/$(database)/documents/friendPairings/$(incoming().pairingId)).data.status == 'completed' &&
+                             getAfter(/databases/$(database)/documents/friendPairings/$(incoming().pairingId)).data.creatorUid == request.auth.uid &&
+                             getAfter(/databases/$(database)/documents/friendPairings/$(incoming().pairingId)).data.joinerUid == userId
+                           )
+                         );
+
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(friendUid) && isOwner(userId) &&
+                         isValidFriendEntry(incoming(), userId, friendUid) &&
+                         incoming().friendUid == existing().friendUid &&
+                         incoming().pairingId == existing().pairingId &&
+                         incoming().confirmed == existing().confirmed &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'nickname', 'avatarId', 'freeChatAllowed', 'updatedAt'
+                         ]);
+
+        // Unfriending or blocking removes both sides cleanly
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(friendUid) &&
+                         (isOwner(userId) || request.auth.uid == friendUid);
+      }
+
+      match /blocked/{blockedUid} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(blockedUid) && isOwner(userId);
+        allow list: if isSignedIn() && isOwner(userId);
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(blockedUid) && isOwner(userId) &&
+                         isValidBlockedEntry(incoming(), userId, blockedUid);
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(blockedUid) && isOwner(userId);
+      }
+
+      match /rateLimits/{limitId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(limitId) && isOwner(userId);
+        allow list: if isSignedIn() && isOwner(userId);
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(limitId) && isOwner(userId) &&
+                         isValidRateLimit(incoming());
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(limitId) && isOwner(userId) &&
+                         isValidRateLimit(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['failedAttempts', 'lockedUntil', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(limitId) && isOwner(userId);
+      }
+    }
+
+    // --- 2. FRIEND PAIRINGS (QR & 3-ANIMAL 5-MIN SINGLE-USE CODES) ---
+    match /friendPairings/{codeId} {
+      // Exact codeId lookup only; cannot list other users' open codes
+      allow get: if isSignedIn() && isValidPairingId(codeId);
+      allow list: if isSignedIn() && (
+        resource.data.creatorUid == request.auth.uid ||
+        resource.data.joinerUid == request.auth.uid
+      );
+
+      allow create: if isSignedIn() && isValidPairingId(codeId) &&
+                       isValidFriendPairing(incoming()) &&
+                       incoming().creatorUid == request.auth.uid &&
+                       incoming().status == 'open' &&
+                       !('joinerUid' in incoming()) &&
+                       incoming().expiresAt > request.time &&
+                       incoming().expiresAt <= request.time + duration.value(10, 'm');
+
+      allow update: if isSignedIn() && isValidPairingId(codeId) &&
+                       isValidFriendPairing(incoming()) &&
+                       incoming().creatorUid == existing().creatorUid &&
+                       incoming().codeType == existing().codeType &&
+                       incoming().expiresAt == existing().expiresAt &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Joiner claims open, unexpired code (cannot be self, not blocked)
+                         (
+                           existing().status == 'open' &&
+                           incoming().status == 'awaiting_creator' &&
+                           !('joinerUid' in existing()) &&
+                           request.time <= existing().expiresAt &&
+                           existing().creatorUid != request.auth.uid &&
+                           !isBlockedEither(existing().creatorUid, request.auth.uid) &&
+                           incoming().joinerUid == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'joinerUid', 'joinerNickname', 'joinerAvatarId', 'status', 'updatedAt'
+                           ])
+                         ) ||
+                         // Creator approves awaiting request -> completed
+                         (
+                           existing().creatorUid == request.auth.uid &&
+                           existing().status == 'awaiting_creator' &&
+                           incoming().status == 'completed' &&
+                           'joinerUid' in existing() &&
+                           incoming().joinerUid == existing().joinerUid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidPairingId(codeId) && (
+        existing().creatorUid == request.auth.uid ||
+        ('joinerUid' in existing() && existing().joinerUid == request.auth.uid) ||
+        request.time > existing().expiresAt
+      );
+    }
+
+    // --- 3. SAFE FRIEND CHAT ---
+    match /chats/{chatId} {
+      allow get: if isSignedIn() && isValidId(chatId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() && isValidId(chatId) &&
+                       isValidChatThread(incoming()) &&
+                       request.auth.uid in incoming().memberUids &&
+                       !isBlockedEither(incoming().uid1, incoming().uid2) &&
+                       (
+                         isApprovedFriendPair(incoming().uid1, incoming().uid2) ||
+                         existsAfter(/databases/$(database)/documents/users/$(incoming().uid1)/friends/$(incoming().uid2))
+                       );
+
+      allow update: if isSignedIn() && isValidId(chatId) &&
+                       isValidChatThread(incoming()) &&
+                       request.auth.uid in existing().memberUids &&
+                       incoming().memberUids == existing().memberUids &&
+                       incoming().uid1 == existing().uid1 &&
+                       incoming().uid2 == existing().uid2 &&
+                       incoming().uid1Name == existing().uid1Name &&
+                       incoming().uid2Name == existing().uid2Name &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['lastMessagePreview', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(chatId) && request.auth.uid in existing().memberUids;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(chatId) && isValidId(messageId) &&
+                      request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+        allow create: if isSignedIn() && isValidId(chatId) && isValidId(messageId) &&
+                         isValidChatMessage(incoming(), chatId) &&
+                         incoming().senderUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         exists(/databases/$(database)/documents/chats/$(chatId)) &&
+                         get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids == incoming().memberUids &&
+                         isApprovedFriendPair(incoming().memberUids[0], incoming().memberUids[1]) &&
+                         !isBlockedEither(incoming().memberUids[0], incoming().memberUids[1]) &&
+                         (
+                           incoming().messageType == 'preset' ||
+                           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.freeChatEnabled == true
+                         );
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(chatId) && isValidId(messageId) &&
+                         request.auth.uid in existing().memberUids;
+      }
+    }
+
+    // --- 4. MULTIPLAYER MATCH ROOMS ---
+    match /matchRooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId) && (
+        (existing().visibility == 'public' && existing().status == 'waiting') ||
+        request.auth.uid in existing().memberUids
+      );
+      allow list: if isSignedIn() && (
+        (resource.data.visibility == 'public' && resource.data.status == 'waiting') ||
+        request.auth.uid in resource.data.memberUids
+      );
+
+      allow create: if isSignedIn() && isValidId(roomId) &&
+                       isValidMatchRoom(incoming()) &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().status == 'waiting' &&
+                       !incoming().botJoined &&
+                       !('guestUid' in incoming()) &&
+                       request.auth.uid in incoming().memberUids &&
+                       (
+                         incoming().visibility == 'public' ||
+                         (
+                           incoming().visibility == 'friends' &&
+                           'invitedUid' in incoming() &&
+                           incoming().invitedUid != request.auth.uid &&
+                           incoming().invitedUid in incoming().memberUids &&
+                           isApprovedFriendPair(request.auth.uid, incoming().invitedUid) &&
+                           !isBlockedEither(request.auth.uid, incoming().invitedUid)
+                         )
+                       );
+
+      allow update: if isSignedIn() && isValidId(roomId) &&
+                       isValidMatchRoom(incoming()) &&
+                       existing().status != 'finished' &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().appVersion == existing().appVersion &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Guest joins waiting public room
+                         (
+                           existing().visibility == 'public' &&
+                           existing().status == 'waiting' &&
+                           !('guestUid' in existing()) &&
+                           !existing().botJoined &&
+                           existing().hostUid != request.auth.uid &&
+                           incoming().guestUid == request.auth.uid &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().memberUids.size() == 2 &&
+                           incoming().status == 'playing' &&
+                           incoming().playerCount == 2 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'guestUid', 'guestNickname', 'guestAvatarId',
+                             'status', 'playerCount', 'memberUids', 'updatedAt'
+                           ])
+                         ) ||
+                         // Invited friend joins waiting friends room
+                         (
+                           existing().visibility == 'friends' &&
+                           existing().status == 'waiting' &&
+                           'invitedUid' in existing() &&
+                           existing().invitedUid == request.auth.uid &&
+                           incoming().guestUid == request.auth.uid &&
+                           incoming().status == 'playing' &&
+                           incoming().playerCount == 2 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'guestUid', 'guestNickname', 'guestAvatarId',
+                             'status', 'playerCount', 'updatedAt'
+                           ])
+                         ) ||
+                         // Host activates 10s Bot backfill or updates match state
+                         (
+                           existing().hostUid == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'botJoined', 'status', 'playerCount', 'updatedAt'
+                           ])
+                         ) ||
+                         // Room member finishes or leaves
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'playerCount', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(roomId) && request.auth.uid in existing().memberUids;
+
+      match /players/{playerId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(playerId) &&
+                      request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+        allow create, update: if isSignedIn() && isValidId(roomId) && isValidId(playerId) &&
+                                 isValidMatchPlayer(incoming(), playerId) &&
+                                 request.auth.uid in incoming().memberUids &&
+                                 (
+                                   (playerId == request.auth.uid && !incoming().botPlayer) ||
+                                   (
+                                     incoming().botPlayer &&
+                                     playerId == 'bot_explorer' &&
+                                     get(/databases/$(database)/documents/matchRooms/$(roomId)).data.hostUid == request.auth.uid
+                                   )
+                                 );
+
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(playerId) &&
+                         request.auth.uid in existing().memberUids;
+      }
+    }
+  }
+}
