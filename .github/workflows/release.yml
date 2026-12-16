@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Sürüm etiketi (ör. v1.0.1)"
+        required: true
+        default: "v1.0.1"
 
 permissions:
   contents: write
@@ -30,7 +36,11 @@ jobs:
       - name: Compute monotonic versionCode and versionName
         id: version
         run: |
-          TAG_NAME="${GITHUB_REF_NAME}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG_NAME="${{ github.event.inputs.tag_name }}"
+          else
+            TAG_NAME="${GITHUB_REF_NAME}"
+          fi
           VERSION_NAME="${TAG_NAME#v}"
           COMMIT_COUNT=$(git rev-list --count HEAD)
           VERSION_CODE=$((COMMIT_COUNT + GITHUB_RUN_NUMBER))
@@ -39,31 +49,51 @@ jobs:
           echo "tag=${TAG_NAME}" >> "$GITHUB_OUTPUT"
           echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
 
+      - name: Ensure debug.keystore exists for Gradle verification tasks
+        run: |
+          if [ -f debug.keystore.base64 ]; then
+            base64 --decode debug.keystore.base64 > debug.keystore
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v -keystore debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - name: Decode Release Keystore from GitHub Secrets
         env:
           KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo "ERROR: SIGNING_KEYSTORE_BASE64 secret is missing!"
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "ERROR: SIGNING_KEYSTORE_BASE64, STORE_PASSWORD ve KEY_PASSWORD secret değerleri tanımlı olmalı!"
             exit 1
           fi
           echo "$KEYSTORE_B64" | base64 --decode > my-upload-key.jks
           echo "KEYSTORE_PATH=${GITHUB_WORKSPACE}/my-upload-key.jks" >> "$GITHUB_ENV"
 
-      - name: Decode google-services.json into app folder (if provided in Secrets)
+      - name: Ensure google-services.json exists in app folder
         env:
           GS_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           if [ -n "$GS_B64" ]; then
             echo "$GS_B64" | base64 --decode > app/google-services.json
           fi
+          if [ ! -f app/google-services.json ]; then
+            echo "WARNING: app/google-services.json bulunamadı!"
+          fi
+
+      - name: Run Unit Tests
+        run: |
+          chmod +x gradlew || true
+          ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Build Signed Release APK
         env:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          chmod +x gradlew || true
           ./gradlew :app:assembleRelease --no-daemon
 
       - name: Rename Signed APK
@@ -74,5 +104,6 @@ jobs:
       - name: Publish GitHub Release with Signed APK
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.version.outputs.tag }}
           files: "GokadaKasifleri-${{ steps.version.outputs.tag }}.apk"
           generate_release_notes: true
