@@ -23,12 +23,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.GameModeId
+import com.example.modes.boxing.BoxingScreen
+import com.example.modes.island.IslandDecoratorScreen
+import com.example.modes.puzzle.PuzzleHubScreen
+import com.example.modes.race.RaceScreen
+import com.example.modes.soccer.SoccerScreen
 import com.example.social.ChatMessage
 import com.example.social.ChatThread
 import com.example.social.SocialRepository
 import com.example.social.authStateFlow
 import com.example.social.signOutGoogle
 import com.example.ui.AdventureScreen
+import com.example.ui.CharacterStudioDialog
 import com.example.ui.DailyLimitOverlay
 import com.example.ui.MainMenuScreen
 import com.example.ui.OnlineSocialRoute
@@ -61,6 +68,8 @@ class MainActivity : ComponentActivity() {
                 val screen by viewModel.currentScreen.collectAsStateWithLifecycle()
                 val coopSession by viewModel.coopSession.collectAsStateWithLifecycle()
                 val hud by viewModel.hudState.collectAsStateWithLifecycle()
+                val raceHud by viewModel.raceHudState.collectAsStateWithLifecycle()
+                val showCharacterStudio by viewModel.showCharacterStudio.collectAsStateWithLifecycle()
                 val showTutorial by viewModel.showTutorial.collectAsStateWithLifecycle()
                 val showSettings by viewModel.showSettings.collectAsStateWithLifecycle()
                 val showParentalDashboard by viewModel.showParentalDashboard.collectAsStateWithLifecycle()
@@ -144,7 +153,8 @@ class MainActivity : ComponentActivity() {
                                     settings = settings,
                                     updateState = updateState,
                                     menuBanner = menuBanner,
-                                    onPlayLevelOne = viewModel::startAdventureLevelOne,
+                                    onSelectMode = viewModel::openMode,
+                                    onOpenCharacterStudio = viewModel::openCharacterStudio,
                                     onOpenOnlineHub = viewModel::onOnlineEntryClicked,
                                     onOpenParentalControls = viewModel::onParentalDashboardClicked,
                                     onOpenTutorial = viewModel::openTutorial,
@@ -173,6 +183,49 @@ class MainActivity : ComponentActivity() {
                                     }
                                 )
                             }
+                            AppScreen.RACE -> {
+                                RaceScreen(
+                                    world = viewModel.raceWorldState,
+                                    hud = raceHud,
+                                    onExitToMenu = { viewModel.exitToMainMenu() }
+                                )
+                            }
+                            AppScreen.BOXING -> {
+                                BoxingScreen(
+                                    settings = settings,
+                                    onSelectCharacter = viewModel::selectCharacter,
+                                    onPlaySound = viewModel::playSfx,
+                                    onHapticBounce = viewModel::pulseBounce,
+                                    onMatchCompleted = { stars -> viewModel.completeMode(GameModeId.BOXING, stars) },
+                                    onExitToMenu = { viewModel.exitToMainMenu() }
+                                )
+                            }
+                            AppScreen.SOCCER -> {
+                                SoccerScreen(
+                                    settings = settings,
+                                    onPlaySound = viewModel::playSfx,
+                                    onHapticBounce = viewModel::pulseBounce,
+                                    onMatchCompleted = { stars -> viewModel.completeMode(GameModeId.SOCCER, stars) },
+                                    onExitToMenu = { viewModel.exitToMainMenu() }
+                                )
+                            }
+                            AppScreen.PUZZLE -> {
+                                PuzzleHubScreen(
+                                    settings = settings,
+                                    onPlaySound = viewModel::playSfx,
+                                    onCompleted = { stars -> viewModel.completeMode(GameModeId.PUZZLE, stars) },
+                                    onExitToMenu = { viewModel.exitToMainMenu() }
+                                )
+                            }
+                            AppScreen.ISLAND_DECOR -> {
+                                IslandDecoratorScreen(
+                                    settings = settings,
+                                    onPlaySound = viewModel::playSfx,
+                                    onSaveDecorSlots = viewModel::saveIslandDecorSlots,
+                                    onDecorPlacedForQuest = viewModel::onIslandDecorPlaced,
+                                    onExitToMenu = { viewModel.exitToMainMenu() }
+                                )
+                            }
                             AppScreen.ONLINE_HUB -> {
                                 OnlineSocialRoute(
                                     settings = settings,
@@ -188,11 +241,21 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    if (screen == AppScreen.ADVENTURE_LEVEL_1 && viewModel.isDailyLimitReached(settings)) {
+                    val inPlayableMode = screen != AppScreen.MAIN_MENU && screen != AppScreen.ONLINE_HUB
+                    if (inPlayableMode && viewModel.isDailyLimitReached(settings)) {
                         DailyLimitOverlay(
                             limitMinutes = settings.dailyLimitMinutes,
                             onRequestExtraTimeParentGate = viewModel::requestExtendPlaytimeParentGate,
                             onExitToMenu = { viewModel.exitToMainMenu() }
+                        )
+                    }
+
+                    if (showCharacterStudio) {
+                        CharacterStudioDialog(
+                            settings = settings,
+                            onUpdateAppearance = viewModel::updateCharacterAppearance,
+                            onCustomFaceUpdated = viewModel::onCustomFaceUpdated,
+                            onDismiss = viewModel::closeCharacterStudio
                         )
                     }
 

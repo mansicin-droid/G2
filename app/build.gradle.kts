@@ -116,6 +116,7 @@ dependencies {
   implementation(libs.googleid)
   implementation(libs.zxing.core)
   implementation(libs.mlkit.barcode.scanning)
+  implementation(libs.mlkit.face.detection)
   // implementation(libs.firebase.appcheck.recaptcha)
   // implementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)

@@ -35,7 +35,12 @@ class AdventureRenderer(
     private lateinit var waterGridMesh: Mesh
     private lateinit var grassTuftMesh: Mesh
     private lateinit var discMesh: Mesh
+    private lateinit var faceDiscMesh: Mesh
     private lateinit var rainbowSlideMesh: Mesh
+
+    // Dynamic on-device face texture (never uploaded to cloud)
+    private var customFaceTex = 0
+    private var uploadedFaceVersion = -1L
 
     // 1024x1024 RGBA-packed Shadow Map FBO
     private val shadowSize = 1024
@@ -112,10 +117,37 @@ class AdventureRenderer(
         waterGridMesh = MeshFactory.createWaterGrid(16)
         grassTuftMesh = MeshFactory.createGrassTuft()
         discMesh = MeshFactory.createDisc(24)
+        faceDiscMesh = MeshFactory.createVerticalFaceDisc(24)
         rainbowSlideMesh = MeshFactory.createRainbowSlideMesh()
 
         initShadowFbo()
         lastFrameNs = System.nanoTime()
+    }
+
+    private fun syncCustomFaceTexture() {
+        val desiredVer = world.customFaceVersion
+        if (desiredVer == uploadedFaceVersion) return
+        uploadedFaceVersion = desiredVer
+        val bmp = world.customFaceBitmap
+        if (bmp == null || bmp.isRecycled) {
+            if (customFaceTex != 0) {
+                GLES20.glDeleteTextures(1, intArrayOf(customFaceTex), 0)
+                customFaceTex = 0
+            }
+            return
+        }
+        if (customFaceTex == 0) {
+            val ids = IntArray(1)
+            GLES20.glGenTextures(1, ids, 0)
+            customFaceTex = ids[0]
+        }
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, customFaceTex)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
     }
 
     private fun initShadowFbo() {
@@ -163,6 +195,7 @@ class AdventureRenderer(
         lastFrameNs = now
 
         world.step(dt)
+        syncCustomFaceTexture()
 
         val useShadows = !world.lowGraphics && shadowFbo != 0
 
@@ -439,8 +472,30 @@ class AdventureRenderer(
             }
         }
 
-        // 11. Expressive Explorer Character ("Kaan")
+        // Hidden Galaxy Relics (revealed brightly when Pet Companion is equipped)
+        val hasPet = world.selectedPet != com.example.data.PetCompanion.NONE
+        for (i in LevelOneData.hiddenRelics.indices) {
+            if (!world.collectedHiddenRelics[i]) {
+                val rel = LevelOneData.hiddenRelics[i]
+                val bob = sin(world.worldTime * 3.2f + i * 1.1f) * 0.20f
+                val spin = (world.worldTime * 110f + i * 60f) % 360f
+                Math3D.setTransform(modelMatrix, rel.x, rel.y + bob, rel.z, rotYDeg = spin, sx = 0.68f, sy = 0.68f, sz = 0.68f)
+                drawMesh(starMesh, textures.whiteTex, 0.28f, 0.92f, 1.0f, 0.65f, shadowPass)
+                if (!shadowPass && hasPet) {
+                    val pulse = 1.15f + 0.25f * sin(world.worldTime * 5.0f + i)
+                    Math3D.setTransform(modelMatrix, rel.x, rel.y + bob, rel.z, rotXDeg = 75f, rotYDeg = -spin, sx = pulse, sy = pulse, sz = pulse)
+                    drawMesh(torusMesh, textures.whiteTex, 0.35f, 1.0f, 0.88f, 0.65f, false)
+                }
+            }
+        }
+
+        // 11. Expressive Explorer Character ("Kaan" / "Elif" + Outfit/Hat/Custom Face)
         drawExplorerCharacter(shadowPass, outlinePass = false)
+
+        // 11b. 3D Pet Companion (Robot Cat / Mini Dragon)
+        if (world.selectedPet != com.example.data.PetCompanion.NONE) {
+            drawPetCompanion(shadowPass, outlinePass = false)
+        }
 
         // 12. Co-op Partner or Bot Explorer
         if (world.partnerActive) {
@@ -518,14 +573,18 @@ class AdventureRenderer(
             emitPart(smoothSphereMesh, 1.0f, 0.45f, 0.16f, 0.32f)
         }
 
-        // Rounded Tunic Torso + Belt
+        val outfit = world.selectedOutfit
+        val isElif = world.selectedCharacter == com.example.data.ExplorerCharacter.ELIF
+        val hat = world.selectedHat
+
+        // Rounded Tunic Torso + Belt (uses selected outfit colors)
         Math3D.setTransform(
             modelMatrix,
             px, py + 0.72f * sy, pz,
             rotYDeg = yaw,
             sx = 0.86f * sx, sy = 0.64f * sy, sz = 0.66f * sz
         )
-        emitPart(capsuleMesh, 0.18f, 0.60f, 0.98f, 0.24f)
+        emitPart(capsuleMesh, outfit.glR, outfit.glG, outfit.glB, 0.24f)
 
         if (!outlinePass && !shadowPass) {
             Math3D.setTransform(
@@ -554,7 +613,7 @@ class AdventureRenderer(
             rotYDeg = yaw, rotXDeg = capeFlutter,
             sx = 0.50f * sx, sy = 0.56f * sy, sz = 0.06f * sz
         )
-        emitPart(unitBoxMesh, 0.96f, 0.24f, 0.30f, 0.16f)
+        emitPart(unitBoxMesh, if (isElif) 0.96f else outfit.glR * 0.9f, if (isElif) 0.32f else 0.26f, if (isElif) 0.72f else 0.32f, 0.16f)
 
         // Capsule Arms + Gloved Hands
         for (side in -1..1 step 2) {
@@ -566,7 +625,7 @@ class AdventureRenderer(
                 rotYDeg = yaw, rotXDeg = armSwing,
                 sx = 0.26f * sx, sy = 0.40f * sy, sz = 0.26f * sz
             )
-            emitPart(capsuleMesh, 0.22f, 0.68f, 1.0f)
+            emitPart(capsuleMesh, (outfit.glR + 0.12f).coerceAtMost(1f), (outfit.glG + 0.10f).coerceAtMost(1f), (outfit.glB + 0.10f).coerceAtMost(1f))
 
             val handFwd = sin(armSwing * Math3D.DEG_TO_RAD) * 0.16f
             Math3D.setTransform(
@@ -589,78 +648,213 @@ class AdventureRenderer(
         )
         emitPart(smoothSphereMesh, 1.0f, 0.84f, 0.72f, 0.16f)
 
-        // Explorer Helmet / Cap + Brim + Golden Star Emblem
-        Math3D.setTransform(
-            modelMatrix,
-            px - fwdX * 0.02f, py + 1.44f * sy, pz - fwdZ * 0.02f,
-            rotYDeg = yaw,
-            sx = 0.68f * sx, sy = 0.38f * sy, sz = 0.68f * sz
-        )
-        emitPart(smoothSphereMesh, 1.0f, 0.76f, 0.14f, 0.32f)
+        val isMina = world.selectedCharacter == com.example.data.ExplorerCharacter.MINA
+        val isAtlas = world.selectedCharacter == com.example.data.ExplorerCharacter.ATLAS
 
-        Math3D.setTransform(
-            modelMatrix,
-            px + fwdX * 0.20f, py + 1.39f * sy, pz + fwdZ * 0.20f,
-            rotYDeg = yaw, rotXDeg = -8f,
-            sx = 0.54f * sx, sy = 0.08f * sy, sz = 0.42f * sz
-        )
-        emitPart(smoothSphereMesh, 0.98f, 0.64f, 0.10f, 0.28f)
-
-        // Expressive Face Details (Eyes, Catchlights, Nose, Rosy Cheeks, Cap Badge)
-        if (!outlinePass && !shadowPass) {
+        // Elif / Mina twin side hair buns
+        if (isElif || isMina) {
             for (side in -1..1 step 2) {
-                val sideF = side.toFloat()
-                // Eye Sclera
+                val sf = side.toFloat()
                 Math3D.setTransform(
                     modelMatrix,
-                    px + fwdX * 0.28f + rightX * 0.11f * sideF,
-                    py + 1.27f * sy,
-                    pz + fwdZ * 0.28f + rightZ * 0.11f * sideF,
+                    px - fwdX * 0.10f + rightX * 0.33f * sf,
+                    py + 1.26f * sy,
+                    pz - fwdZ * 0.10f + rightZ * 0.33f * sf,
                     rotYDeg = yaw,
-                    sx = 0.13f * sx, sy = 0.15f * sy, sz = 0.08f * sz
+                    sx = 0.24f * sx, sy = 0.26f * sy, sz = 0.24f * sz
                 )
-                emitPart(smoothSphereMesh, 1f, 1f, 1f, 0.55f)
-
-                // Dark Pupil
-                Math3D.setTransform(
-                    modelMatrix,
-                    px + fwdX * 0.31f + rightX * 0.11f * sideF,
-                    py + 1.27f * sy,
-                    pz + fwdZ * 0.31f + rightZ * 0.11f * sideF,
-                    rotYDeg = yaw,
-                    sx = 0.08f * sx, sy = 0.10f * sy, sz = 0.06f * sz
+                emitPart(
+                    smoothSphereMesh,
+                    if (isMina) 0.48f else 0.32f,
+                    if (isMina) 0.24f else 0.18f,
+                    if (isMina) 0.62f else 0.12f,
+                    0.14f
                 )
-                emitPart(smoothSphereMesh, 0.10f, 0.14f, 0.28f, 0.65f)
-
-                // Rosy Cheek
-                Math3D.setTransform(
-                    modelMatrix,
-                    px + fwdX * 0.25f + rightX * 0.18f * sideF,
-                    py + 1.19f * sy,
-                    pz + fwdZ * 0.25f + rightZ * 0.18f * sideF,
-                    rotYDeg = yaw,
-                    sx = 0.10f * sx, sy = 0.07f * sy, sz = 0.06f * sz
-                )
-                emitPart(smoothSphereMesh, 1.0f, 0.56f, 0.58f, 0.1f)
             }
-
-            // Cute Nose
+        }
+        // Atlas pilot visor band
+        if (isAtlas && !outlinePass && !shadowPass) {
             Math3D.setTransform(
                 modelMatrix,
-                px + fwdX * 0.32f, py + 1.21f * sy, pz + fwdZ * 0.32f,
+                px + fwdX * 0.28f, py + 1.28f * sy, pz + fwdZ * 0.28f,
                 rotYDeg = yaw,
-                sx = 0.08f * sx, sy = 0.07f * sy, sz = 0.08f * sz
+                sx = 0.46f * sx, sy = 0.14f * sy, sz = 0.14f * sz
             )
-            emitPart(smoothSphereMesh, 0.98f, 0.70f, 0.58f, 0.18f)
+            emitPart(smoothSphereMesh, 0.16f, 0.88f, 1.0f, 0.72f)
+        }
 
-            // Cap Badge
-            Math3D.setTransform(
-                modelMatrix,
-                px + fwdX * 0.31f, py + 1.49f * sy, pz + fwdZ * 0.31f,
-                rotYDeg = yaw,
-                sx = 0.14f * sx, sy = 0.14f * sy, sz = 0.10f * sz
-            )
-            emitPart(smoothSphereMesh, 0.24f, 0.86f, 1.0f, 0.55f)
+        // Selected Hat
+        when (hat) {
+            com.example.data.ExplorerHat.EXPLORER_CAP -> {
+                Math3D.setTransform(
+                    modelMatrix,
+                    px - fwdX * 0.02f, py + 1.44f * sy, pz - fwdZ * 0.02f,
+                    rotYDeg = yaw,
+                    sx = 0.68f * sx, sy = 0.38f * sy, sz = 0.68f * sz
+                )
+                emitPart(smoothSphereMesh, 1.0f, 0.76f, 0.14f, 0.32f)
+
+                Math3D.setTransform(
+                    modelMatrix,
+                    px + fwdX * 0.20f, py + 1.39f * sy, pz + fwdZ * 0.20f,
+                    rotYDeg = yaw, rotXDeg = -8f,
+                    sx = 0.54f * sx, sy = 0.08f * sy, sz = 0.42f * sz
+                )
+                emitPart(smoothSphereMesh, 0.98f, 0.64f, 0.10f, 0.28f)
+            }
+            com.example.data.ExplorerHat.STAR_CROWN -> {
+                Math3D.setTransform(
+                    modelMatrix,
+                    px, py + 1.54f * sy, pz,
+                    rotYDeg = yaw,
+                    sx = 0.54f * sx, sy = 0.32f * sy, sz = 0.54f * sz
+                )
+                emitPart(torusMesh, 1.0f, 0.86f, 0.18f, 0.60f)
+                Math3D.setTransform(
+                    modelMatrix,
+                    px + fwdX * 0.14f, py + 1.66f * sy, pz + fwdZ * 0.14f,
+                    rotYDeg = yaw,
+                    sx = 0.32f * sx, sy = 0.32f * sy, sz = 0.32f * sz
+                )
+                emitPart(starMesh, 1.0f, 0.92f, 0.30f, 0.65f)
+            }
+            com.example.data.ExplorerHat.AVIATOR -> {
+                Math3D.setTransform(
+                    modelMatrix,
+                    px, py + 1.44f * sy, pz,
+                    rotYDeg = yaw,
+                    sx = 0.68f * sx, sy = 0.40f * sy, sz = 0.68f * sz
+                )
+                emitPart(smoothSphereMesh, 0.24f, 0.62f, 0.98f, 0.38f)
+                Math3D.setTransform(
+                    modelMatrix,
+                    px + fwdX * 0.26f, py + 1.42f * sy, pz + fwdZ * 0.26f,
+                    rotYDeg = yaw,
+                    sx = 0.46f * sx, sy = 0.15f * sy, sz = 0.16f * sz
+                )
+                emitPart(smoothSphereMesh, 0.28f, 0.92f, 1.0f, 0.65f)
+            }
+            com.example.data.ExplorerHat.NONE -> {
+                Math3D.setTransform(
+                    modelMatrix,
+                    px - fwdX * 0.04f, py + 1.42f * sy, pz - fwdZ * 0.04f,
+                    rotYDeg = yaw,
+                    sx = 0.64f * sx, sy = 0.32f * sy, sz = 0.64f * sz
+                )
+                emitPart(smoothSphereMesh, 0.30f, 0.18f, 0.12f, 0.15f)
+            }
+        }
+
+        // Expressive Face Details OR On-Device Custom Face Medallion
+        if (!outlinePass && !shadowPass) {
+            if (customFaceTex != 0) {
+                Math3D.setTransform(
+                    modelMatrix,
+                    px + fwdX * 0.335f,
+                    py + 1.27f * sy,
+                    pz + fwdZ * 0.335f,
+                    rotYDeg = yaw,
+                    sx = 0.44f * sx, sy = 0.44f * sy, sz = 1f
+                )
+                drawMesh(faceDiscMesh, customFaceTex, 1f, 1f, 1f, 0.12f, false)
+            } else {
+                for (side in -1..1 step 2) {
+                    val sideF = side.toFloat()
+                    Math3D.setTransform(
+                        modelMatrix,
+                        px + fwdX * 0.28f + rightX * 0.11f * sideF,
+                        py + 1.27f * sy,
+                        pz + fwdZ * 0.28f + rightZ * 0.11f * sideF,
+                        rotYDeg = yaw,
+                        sx = 0.13f * sx, sy = 0.15f * sy, sz = 0.08f * sz
+                    )
+                    emitPart(smoothSphereMesh, 1f, 1f, 1f, 0.55f)
+
+                    Math3D.setTransform(
+                        modelMatrix,
+                        px + fwdX * 0.31f + rightX * 0.11f * sideF,
+                        py + 1.27f * sy,
+                        pz + fwdZ * 0.31f + rightZ * 0.11f * sideF,
+                        rotYDeg = yaw,
+                        sx = 0.08f * sx, sy = 0.10f * sy, sz = 0.06f * sz
+                    )
+                    emitPart(smoothSphereMesh, 0.10f, 0.14f, 0.28f, 0.65f)
+
+                    Math3D.setTransform(
+                        modelMatrix,
+                        px + fwdX * 0.25f + rightX * 0.18f * sideF,
+                        py + 1.19f * sy,
+                        pz + fwdZ * 0.25f + rightZ * 0.18f * sideF,
+                        rotYDeg = yaw,
+                        sx = 0.10f * sx, sy = 0.07f * sy, sz = 0.06f * sz
+                    )
+                    emitPart(smoothSphereMesh, 1.0f, 0.56f, 0.58f, 0.1f)
+                }
+
+                Math3D.setTransform(
+                    modelMatrix,
+                    px + fwdX * 0.32f, py + 1.21f * sy, pz + fwdZ * 0.32f,
+                    rotYDeg = yaw,
+                    sx = 0.08f * sx, sy = 0.07f * sy, sz = 0.08f * sz
+                )
+                emitPart(smoothSphereMesh, 0.98f, 0.70f, 0.58f, 0.18f)
+            }
+        }
+    }
+
+    private fun drawPetCompanion(shadowPass: Boolean, outlinePass: Boolean) {
+        val px = world.petPos.x
+        val py = world.petPos.y
+        val pz = world.petPos.z
+        val yaw = world.petYawDeg
+        val rad = yaw * Math3D.DEG_TO_RAD
+        val fwdX = sin(rad)
+        val fwdZ = cos(rad)
+        val rightX = cos(rad)
+        val rightZ = -sin(rad)
+
+        fun emitPart(mesh: Mesh, r: Float, g: Float, b: Float, spec: Float = 0.35f) {
+            if (outlinePass) {
+                Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+                GLES20.glUniformMatrix4fv(outlineShader.uMvpMatrix, 1, false, mvpMatrix, 0)
+                mesh.draw(outlineShader.aPosition, outlineShader.aNormal)
+            } else {
+                drawMesh(mesh, textures.whiteTex, r, g, b, spec, shadowPass)
+            }
+        }
+
+        if (world.selectedPet == com.example.data.PetCompanion.ROBOT_CAT) {
+            // Sleek Robot Cat (metallic sky-white & cyan visor)
+            Math3D.setTransform(modelMatrix, px, py, pz, rotYDeg = yaw, sx = 0.44f, sy = 0.36f, sz = 0.56f)
+            emitPart(smoothSphereMesh, 0.90f, 0.95f, 1.0f, 0.55f)
+            Math3D.setTransform(modelMatrix, px + fwdX * 0.22f, py + 0.24f, pz + fwdZ * 0.22f, rotYDeg = yaw, sx = 0.38f, sy = 0.36f, sz = 0.38f)
+            emitPart(smoothSphereMesh, 0.94f, 0.97f, 1.0f, 0.55f)
+            for (side in -1..1 step 2) {
+                val sf = side.toFloat()
+                Math3D.setTransform(modelMatrix, px + fwdX * 0.20f + rightX * 0.12f * sf, py + 0.44f, pz + fwdZ * 0.20f + rightZ * 0.12f * sf, rotYDeg = yaw, sx = 0.14f, sy = 0.18f, sz = 0.14f)
+                emitPart(coneMesh, 0.22f, 0.84f, 1.0f, 0.6f)
+            }
+            if (!outlinePass && !shadowPass) {
+                Math3D.setTransform(modelMatrix, px + fwdX * 0.36f, py + 0.24f, pz + fwdZ * 0.36f, rotYDeg = yaw, sx = 0.28f, sy = 0.12f, sz = 0.10f)
+                emitPart(smoothSphereMesh, 0.12f, 0.96f, 0.92f, 0.75f)
+            }
+            val tailWag = sin(world.worldTime * 7f) * 28f
+            Math3D.setTransform(modelMatrix, px - fwdX * 0.28f, py + 0.18f, pz - fwdZ * 0.28f, rotYDeg = yaw + tailWag, rotXDeg = -35f, sx = 0.10f, sy = 0.34f, sz = 0.10f)
+            emitPart(capsuleMesh, 0.22f, 0.84f, 1.0f, 0.5f)
+        } else {
+            // Cheerful Mini Dragon (emerald body + flapping golden wings)
+            Math3D.setTransform(modelMatrix, px, py, pz, rotYDeg = yaw, sx = 0.44f, sy = 0.36f, sz = 0.58f)
+            emitPart(smoothSphereMesh, 0.22f, 0.84f, 0.44f, 0.42f)
+            Math3D.setTransform(modelMatrix, px + fwdX * 0.24f, py + 0.22f, pz + fwdZ * 0.24f, rotYDeg = yaw, sx = 0.36f, sy = 0.32f, sz = 0.42f)
+            emitPart(smoothSphereMesh, 0.26f, 0.88f, 0.48f, 0.42f)
+            val flap = sin(world.worldTime * 11f) * 26f
+            for (side in -1..1 step 2) {
+                val sf = side.toFloat()
+                Math3D.setTransform(modelMatrix, px + rightX * 0.26f * sf, py + 0.14f, pz + rightZ * 0.26f * sf, rotYDeg = yaw, rotZDeg = flap * sf, sx = 0.42f, sy = 0.06f, sz = 0.26f)
+                emitPart(smoothSphereMesh, 1.0f, 0.76f, 0.18f, 0.48f)
+            }
+            Math3D.setTransform(modelMatrix, px - fwdX * 0.30f, py + 0.06f, pz - fwdZ * 0.30f, rotYDeg = yaw, rotXDeg = 55f, sx = 0.14f, sy = 0.38f, sz = 0.14f)
+            emitPart(coneMesh, 1.0f, 0.76f, 0.18f, 0.42f)
         }
     }
 
@@ -750,6 +944,9 @@ class AdventureRenderer(
         GLES20.glUniform1f(outlineShader.uOutlineWidth, 0.032f)
         GLES20.glUniform4f(outlineShader.uOutlineColor, 0.08f, 0.13f, 0.28f, 1f)
         drawExplorerCharacter(shadowPass = false, outlinePass = true)
+        if (world.selectedPet != com.example.data.PetCompanion.NONE) {
+            drawPetCompanion(shadowPass = false, outlinePass = true)
+        }
         if (world.partnerActive) {
             drawPartnerExplorer(shadowPass = false, outlinePass = true)
         }

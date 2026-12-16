@@ -193,6 +193,11 @@ fun AdventureScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White
                     )
+                    Text(
+                        text = "• 💎 ${hud.hiddenRelicsCollected}/${hud.totalHiddenRelics}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (hud.petRadarActive) Color(0xFF5CF2FF) else Color.White
+                    )
                     if (hud.activeCheckpoint > 0) {
                         Icon(
                             imageVector = Icons.Rounded.Flag,

@@ -1,6 +1,11 @@
 package com.example.game3d
 
+import android.graphics.Bitmap
 import com.example.audio.SoundEffect
+import com.example.data.ExplorerCharacter
+import com.example.data.ExplorerHat
+import com.example.data.ExplorerOutfit
+import com.example.data.PetCompanion
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
@@ -11,6 +16,9 @@ data class AdventureHudState(
     val starsCollected: Int = 0,
     val shardsCollected: Int = 0,
     val totalShards: Int = LevelOneData.starShards.size,
+    val hiddenRelicsCollected: Int = 0,
+    val totalHiddenRelics: Int = LevelOneData.hiddenRelics.size,
+    val petRadarActive: Boolean = false,
     val activeCheckpoint: Int = 0,
     val isTourActive: Boolean = true,
     val isCompleted: Boolean = false,
@@ -61,6 +69,18 @@ class AdventureWorldState(
     val camTarget = Vec3(0f, 1.5f, 0f)
     var cameraOrbitYawDeg = 0f
 
+    // Player Customization & Pet Companion
+    @Volatile var selectedCharacter: ExplorerCharacter = ExplorerCharacter.KAAN
+    @Volatile var selectedOutfit: ExplorerOutfit = ExplorerOutfit.SKY_BLUE
+    @Volatile var selectedHat: ExplorerHat = ExplorerHat.EXPLORER_CAP
+    @Volatile var selectedPet: PetCompanion = PetCompanion.ROBOT_CAT
+    @Volatile var customFaceBitmap: Bitmap? = null
+    @Volatile var customFaceVersion: Long = 0L
+
+    val petPos = Vec3(-1.1f, 0.8f, 3.8f)
+    var petYawDeg = 180f
+    var petPointingRelicIdx = -1
+
     // Online Co-op / Bot companion visual state
     @Volatile var partnerActive = false
     @Volatile var partnerIsBot = false
@@ -99,6 +119,7 @@ class AdventureWorldState(
 
     val collectedBigStars = BooleanArray(LevelOneData.bigStars.size)
     val collectedShards = BooleanArray(LevelOneData.starShards.size)
+    val collectedHiddenRelics = BooleanArray(LevelOneData.hiddenRelics.size)
     val movingPositions = Array(LevelOneData.movingPlatforms.size) { Vec3() }
     private val prevMovingPositions = Array(LevelOneData.movingPlatforms.size) { Vec3() }
     val trampolineCompress = FloatArray(LevelOneData.trampolines.size)
@@ -154,6 +175,7 @@ class AdventureWorldState(
         activeCheckpointId = 0
         collectedBigStars.fill(false)
         collectedShards.fill(false)
+        collectedHiddenRelics.fill(false)
         trampolineCompress.fill(0f)
         for (p in particles) p.active = false
         isCompleted = false
@@ -163,6 +185,8 @@ class AdventureWorldState(
         grounded = false
         coyoteTimer = 0f
         jumpsRemaining = 2
+        petPos.set(playerPos.x - 1.1f, playerPos.y + 0.6f, playerPos.z + 0.8f)
+        petPointingRelicIdx = -1
         hintMessage = "Zümrüt Çayır başlıyor!"
         hintTimer = 3.5f
         partnerPos.set(playerPos.x + 1.4f, playerPos.y, playerPos.z + 1.0f)
@@ -170,6 +194,22 @@ class AdventureWorldState(
         partnerTargetY = partnerPos.y
         partnerTargetZ = partnerPos.z
         publishHud()
+    }
+
+    fun applyCustomization(
+        character: ExplorerCharacter,
+        outfit: ExplorerOutfit,
+        hat: ExplorerHat,
+        pet: PetCompanion,
+        faceBitmap: Bitmap?,
+        faceVersion: Long
+    ) {
+        selectedCharacter = character
+        selectedOutfit = outfit
+        selectedHat = hat
+        selectedPet = pet
+        customFaceBitmap = faceBitmap
+        customFaceVersion = faceVersion
     }
 
     fun configureCoopPartner(active: Boolean, isBot: Boolean, name: String) {
@@ -244,12 +284,64 @@ class AdventureWorldState(
         }
 
         stepPartner(dt)
+        stepPet(dt)
         stepFollowCamera(dt)
 
         hudDirtyTimer += dt
         if (hudDirtyTimer >= 0.2f) {
             hudDirtyTimer = 0f
-            // Periodic sync if needed
+        }
+    }
+
+    private fun stepPet(dt: Float) {
+        if (selectedPet == PetCompanion.NONE) {
+            if (petPointingRelicIdx != -1) {
+                petPointingRelicIdx = -1
+                publishHud()
+            }
+            return
+        }
+        // Check nearest uncollected hidden relic within 15m
+        var nearestIdx = -1
+        var bestDistSq = 15f * 15f
+        for (i in LevelOneData.hiddenRelics.indices) {
+            if (!collectedHiddenRelics[i]) {
+                val r = LevelOneData.hiddenRelics[i]
+                val dSq = playerPos.distanceSquaredTo(r.x, r.y, r.z)
+                if (dSq < bestDistSq) {
+                    bestDistSq = dSq
+                    nearestIdx = i
+                }
+            }
+        }
+        if (nearestIdx != petPointingRelicIdx) {
+            petPointingRelicIdx = nearestIdx
+            if (nearestIdx >= 0) {
+                hintMessage = "${selectedPet.displayName} yakında gizli bir hazine buldu!"
+                hintTimer = 2.8f
+            }
+            publishHud()
+        }
+
+        val rad = playerYawDeg * Math3D.DEG_TO_RAD
+        var desiredX = playerPos.x - cos(rad) * 1.15f - sin(rad) * 0.85f
+        var desiredZ = playerPos.z + sin(rad) * 1.15f - cos(rad) * 0.85f
+        var desiredY = playerPos.y + 0.85f + sin(worldTime * 4.2f) * 0.16f
+
+        if (nearestIdx >= 0) {
+            val relic = LevelOneData.hiddenRelics[nearestIdx]
+            desiredX = Math3D.lerp(playerPos.x, relic.x, 0.42f)
+            desiredY = Math3D.lerp(playerPos.y + 0.9f, relic.y + 0.7f, 0.45f) + sin(worldTime * 5.2f) * 0.14f
+            desiredZ = Math3D.lerp(playerPos.z, relic.z, 0.42f)
+        }
+
+        val dx = desiredX - petPos.x
+        val dz = desiredZ - petPos.z
+        petPos.x = Math3D.lerp(petPos.x, desiredX, Math3D.clamp(dt * 4.8f, 0f, 1f))
+        petPos.y = Math3D.lerp(petPos.y, desiredY, Math3D.clamp(dt * 5.5f, 0f, 1f))
+        petPos.z = Math3D.lerp(petPos.z, desiredZ, Math3D.clamp(dt * 4.8f, 0f, 1f))
+        if (Math3D.length2D(dx, dz) > 0.08f) {
+            petYawDeg = Math3D.lerpAngleDeg(petYawDeg, Math3D.yawFromDirectionDeg(dx, dz), Math3D.clamp(dt * 9f, 0f, 1f))
         }
     }
 
@@ -355,7 +447,8 @@ class AdventureWorldState(
         val wishZ = rightZ * rawX + forwardZ * rawY
         val wishLen = Math3D.length2D(wishX, wishZ)
 
-        val maxSpeed = if (dashHeld) 10.2f else 7.2f
+        val skillSpeedBoost = if (selectedCharacter == ExplorerCharacter.ATLAS) 1.15f else 1.0f
+        val maxSpeed = (if (dashHeld) 10.2f else 7.2f) * skillSpeedBoost
         val accel = if (grounded) 32f else 18f
 
         if (wishLen > 0.05f) {
@@ -405,10 +498,11 @@ class AdventureWorldState(
             }
         }
 
-        // Jump execution (coyote + double jump)
+        // Jump execution (coyote + double jump + Kaan extra jump / Mina glide)
         if (jumpBufferTimer > 0f) {
+            val jumpPower = if (selectedCharacter == ExplorerCharacter.KAAN) 13.8f else 12.8f
             if (grounded || coyoteTimer > 0f) {
-                playerVel.y = 12.8f
+                playerVel.y = jumpPower
                 grounded = false
                 coyoteTimer = 0f
                 jumpsRemaining = 1
@@ -418,7 +512,7 @@ class AdventureWorldState(
                 onSound(SoundEffect.JUMP)
                 emitDust(playerPos.x, playerPos.y, playerPos.z, count = if (lowGraphics) 4 else 8)
             } else if (jumpsRemaining > 0) {
-                playerVel.y = 11.2f
+                playerVel.y = if (selectedCharacter == ExplorerCharacter.MINA) 12.4f else 11.2f
                 jumpsRemaining = 0
                 jumpBufferTimer = 0f
                 scaleX = 0.80f; scaleY = 1.25f; scaleZ = 0.80f
@@ -427,9 +521,10 @@ class AdventureWorldState(
             }
         }
 
-        // Gravity
+        // Gravity (Mina's Rainbow Shield softens fall slightly)
         if (!inWind) {
-            playerVel.y -= 28.0f * dt
+            val gravity = if (selectedCharacter == ExplorerCharacter.MINA && playerVel.y < 0f) 21.5f else 28.0f
+            playerVel.y -= gravity * dt
             if (playerVel.y < -22f) playerVel.y = -22f
         }
 
@@ -609,15 +704,32 @@ class AdventureWorldState(
             }
         }
 
-        // Star shards
+        // Star shards (Elif has wider Star Magnet pickup radius!)
+        val shardRadius = if (selectedCharacter == ExplorerCharacter.ELIF) 2.75f else 1.35f
         for (i in LevelOneData.starShards.indices) {
             if (!collectedShards[i]) {
                 val sh = LevelOneData.starShards[i]
-                if (playerPos.distanceSquaredTo(sh.x, sh.y - 0.5f, sh.z) <= 1.35f * 1.35f) {
+                if (playerPos.distanceSquaredTo(sh.x, sh.y - 0.5f, sh.z) <= shardRadius * shardRadius) {
                     collectedShards[i] = true
                     onSound(SoundEffect.STAR_SHARD)
                     onHapticLight()
                     emitSparkles(sh.x, sh.y, sh.z, 1.0f, 0.92f, 0.35f, 10)
+                    hudChanged = true
+                }
+            }
+        }
+
+        // Hidden Galaxy Relics (revealed by Robot Cat / Mini Dragon pets)
+        for (i in LevelOneData.hiddenRelics.indices) {
+            if (!collectedHiddenRelics[i]) {
+                val rel = LevelOneData.hiddenRelics[i]
+                if (playerPos.distanceSquaredTo(rel.x, rel.y - 0.4f, rel.z) <= 1.55f * 1.55f) {
+                    collectedHiddenRelics[i] = true
+                    onSound(SoundEffect.BIG_STAR)
+                    onHapticBounce()
+                    emitSparkles(rel.x, rel.y, rel.z, 0.35f, 0.95f, 1.0f, 20)
+                    hintMessage = "Gizli Gökada Hazinesi (${collectedHiddenRelics.count { it }}/3) bulundu!"
+                    hintTimer = 3.2f
                     hudChanged = true
                 }
             }
@@ -739,6 +851,9 @@ class AdventureWorldState(
                 starsCollected = collectedBigStars.count { it },
                 shardsCollected = collectedShards.count { it },
                 totalShards = LevelOneData.starShards.size,
+                hiddenRelicsCollected = collectedHiddenRelics.count { it },
+                totalHiddenRelics = LevelOneData.hiddenRelics.size,
+                petRadarActive = petPointingRelicIdx >= 0 && selectedPet != PetCompanion.NONE,
                 activeCheckpoint = activeCheckpointId,
                 isTourActive = isTourActive,
                 isCompleted = isCompleted,

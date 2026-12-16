@@ -211,4 +211,11 @@ object LevelOneData {
     )
 
     val goalGatePos = Vec3(0f, 2.0f, -63.6f)
+
+    // 3 Gizli Gökada Hazinesi (Evcil dostlar tarafından radarla gösterilir!)
+    val hiddenRelics = listOf(
+        StarDef(id = 1, x = -4.0f, y = 0.85f, z = -3.8f),
+        StarDef(id = 2, x = -3.2f, y = 6.85f, z = -31.8f),
+        StarDef(id = 3, x = 3.4f, y = 2.85f, z = -60.5f)
+    )
 }

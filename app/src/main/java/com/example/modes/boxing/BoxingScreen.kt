@@ -1,0 +1,772 @@
+package com.example.modes.boxing
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.audio.SoundEffect
+import com.example.data.BoxingRival
+import com.example.data.ExplorerCharacter
+import com.example.data.GameSettings
+import com.example.ui.ExplorerAvatarBadge
+import com.example.ui.theme.BerryPurple
+import com.example.ui.theme.CoralAction
+import com.example.ui.theme.CosmicNavy
+import com.example.ui.theme.EmeraldGrass
+import com.example.ui.theme.SkyHorizon
+import com.example.ui.theme.SunnyGold
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.random.Random
+
+private data class BoxSpark(
+    var x: Float,
+    var y: Float,
+    var vx: Float,
+    var vy: Float,
+    var life: Float,
+    var maxLife: Float,
+    var radius: Float,
+    var color: Color
+)
+
+private data class ShockRing(
+    var x: Float,
+    var y: Float,
+    var life: Float,
+    var maxLife: Float,
+    var maxRadius: Float,
+    var color: Color
+)
+
+@Composable
+fun BoxingScreen(
+    settings: GameSettings,
+    onSelectCharacter: (ExplorerCharacter) -> Unit,
+    onPlaySound: (SoundEffect) -> Unit,
+    onHapticBounce: () -> Unit,
+    onMatchCompleted: (stars: Int) -> Unit,
+    onExitToMenu: () -> Unit
+) {
+    BackHandler { onExitToMenu() }
+
+    var selectedRival by remember { mutableStateOf(BoxingRival.ROBO_BOXER) }
+    var playerEnergy by remember { mutableIntStateOf(100) }
+    var botEnergy by remember { mutableIntStateOf(selectedRival.maxEnergy) }
+    var skillCharge by remember { mutableIntStateOf(40) }
+    var comboCount by remember { mutableIntStateOf(0) }
+    var playerGuarding by remember { mutableStateOf(false) }
+    var botWindup by remember { mutableStateOf(false) }
+    var botDizzy by remember { mutableStateOf(false) }
+    var popText by remember { mutableStateOf("Karakter ve Rakibini Seç, Maça Başla!") }
+    var playerPunchReach by remember { mutableFloatStateOf(0f) }
+    var botPunchReach by remember { mutableFloatStateOf(0f) }
+    var screenShake by remember { mutableFloatStateOf(0f) }
+    var animTime by remember { mutableFloatStateOf(0f) }
+    var finished by remember { mutableStateOf(false) }
+    var earnedStars by remember { mutableIntStateOf(0) }
+    var matchNonce by remember { mutableIntStateOf(0) }
+
+    val sparks = remember { mutableStateListOf<BoxSpark>() }
+    val rings = remember { mutableStateListOf<ShockRing>() }
+
+    val animPlayerPunch by animateFloatAsState(
+        targetValue = playerPunchReach,
+        animationSpec = spring(stiffness = 650f, dampingRatio = 0.55f),
+        label = "PlayerPunch"
+    )
+    val animBotPunch by animateFloatAsState(
+        targetValue = botPunchReach,
+        animationSpec = spring(stiffness = 550f, dampingRatio = 0.58f),
+        label = "BotPunch"
+    )
+
+    fun spawnBurst(normX: Float, normY: Float, color: Color, count: Int, shake: Float) {
+        screenShake = maxOf(screenShake, shake)
+        rings.add(ShockRing(normX, normY, 0.36f, 0.36f, 0.24f, color))
+        val rng = Random(System.nanoTime())
+        repeat(count) { i ->
+            val angle = (i.toFloat() / count) * (2f * PI.toFloat()) + rng.nextFloat() * 0.4f
+            val speed = 0.25f + rng.nextFloat() * 0.55f
+            sparks.add(
+                BoxSpark(
+                    x = normX,
+                    y = normY,
+                    vx = cos(angle) * speed,
+                    vy = sin(angle) * speed - 0.12f,
+                    life = 0.42f + rng.nextFloat() * 0.25f,
+                    maxLife = 0.65f,
+                    radius = 7f + rng.nextFloat() * 9f,
+                    color = if (i % 2 == 0) color else SunnyGold
+                )
+            )
+        }
+    }
+
+    fun resetMatch(newRival: BoxingRival = selectedRival) {
+        selectedRival = newRival
+        playerEnergy = 100
+        botEnergy = newRival.maxEnergy
+        skillCharge = 40
+        comboCount = 0
+        playerGuarding = false
+        botWindup = false
+        botDizzy = false
+        playerPunchReach = 0f
+        botPunchReach = 0f
+        screenShake = 0f
+        sparks.clear()
+        rings.clear()
+        finished = false
+        earnedStars = 0
+        popText = "${settings.character.displayName} vs ${newRival.displayName}!"
+        matchNonce++
+    }
+
+    fun finishMatch(playerWon: Boolean) {
+        if (finished) return
+        finished = true
+        val stars = when {
+            playerWon && playerEnergy >= 65 -> 3
+            playerWon -> 2
+            else -> 1
+        }
+        earnedStars = stars
+        spawnBurst(0.55f, 0.45f, SunnyGold, 28, 18f)
+        onPlaySound(SoundEffect.VICTORY)
+        onMatchCompleted(stars)
+    }
+
+    fun playerStrike(mode: String) {
+        if (finished) return
+        playerGuarding = false
+        val ch = settings.character
+        val isSpecial = mode == "SPECIAL"
+        val isLeft = mode == "LEFT"
+
+        if (isSpecial) {
+            if (skillCharge < 100) return
+            skillCharge = 0
+            when (ch) {
+                ExplorerCharacter.KAAN -> {
+                    val dmg = 34
+                    botEnergy = (botEnergy - dmg).coerceAtLeast(0)
+                    botDizzy = true
+                    botWindup = false
+                    playerPunchReach = 1.55f
+                    popText = "🌟 KAAN: YILDIZ DALGA YUMRUĞU! +$dmg"
+                    spawnBurst(0.64f, 0.42f, SunnyGold, 24, 20f)
+                }
+                ExplorerCharacter.ELIF -> {
+                    val dmg = 30
+                    botEnergy = (botEnergy - dmg).coerceAtLeast(0)
+                    comboCount += 4
+                    playerPunchReach = 1.45f
+                    popText = "🧲 ELİF: IŞILTI SERİ KOMBO x4! +$dmg"
+                    spawnBurst(0.64f, 0.44f, Color(0xFFFF6EC7), 24, 16f)
+                }
+                ExplorerCharacter.ATLAS -> {
+                    val dmg = 42
+                    botEnergy = (botEnergy - dmg).coerceAtLeast(0)
+                    botDizzy = true
+                    playerPunchReach = 1.70f
+                    popText = "🚀 ATLAS: SÜPER ROKET PATLAMASI! +$dmg"
+                    spawnBurst(0.66f, 0.42f, Color(0xFFFF7833), 28, 24f)
+                }
+                ExplorerCharacter.MINA -> {
+                    val dmg = 22
+                    botEnergy = (botEnergy - dmg).coerceAtLeast(0)
+                    playerEnergy = (playerEnergy + 28).coerceAtMost(100)
+                    playerPunchReach = 1.35f
+                    popText = "🌈 MİNA: GÖKKUŞAĞI ŞİFA DALGASI! +28 Enerji"
+                    spawnBurst(0.36f, 0.45f, EmeraldGrass, 22, 12f)
+                    spawnBurst(0.64f, 0.45f, SkyHorizon, 18, 12f)
+                }
+            }
+            onPlaySound(SoundEffect.BIG_STAR)
+            onHapticBounce()
+        } else {
+            comboCount++
+            val counterBonus = if (botWindup) 7 else 0
+            val comboBonus = if (comboCount >= 3) 4 else 0
+            val baseDmg = if (isLeft) 10 else 13
+            val totalDmg = baseDmg + counterBonus + comboBonus
+            skillCharge = (skillCharge + 22).coerceAtMost(100)
+            playerPunchReach = if (isLeft) 1.0f else 1.25f
+            botEnergy = (botEnergy - totalDmg).coerceAtLeast(0)
+
+            val sparkColor = if (ch == ExplorerCharacter.ELIF) Color(0xFFFF72D2) else SunnyGold
+            spawnBurst(0.64f, 0.43f, sparkColor, count = if (counterBonus > 0) 16 else 10, shake = if (counterBonus > 0) 14f else 8f)
+            onPlaySound(SoundEffect.PUNCH_FOAM)
+            onHapticBounce()
+
+            popText = when {
+                botWindup -> "⚡ MÜKEMMEL KARŞILIK! +$totalDmg"
+                comboCount >= 3 -> "🔥 ${comboCount}x KOMBO POF! +$totalDmg"
+                isLeft -> "POF! Sol Yumruk +$totalDmg"
+                else -> "BOM! Sağ Yumruk +$totalDmg"
+            }
+            if (botWindup) {
+                botDizzy = true
+                botWindup = false
+            }
+        }
+
+        if (botEnergy == 0) {
+            finishMatch(playerWon = true)
+        }
+    }
+
+    // Visual frame ticker for particles, breathing, shockwaves & screen shake
+    LaunchedEffect(Unit) {
+        var lastNs = withFrameNanos { it }
+        while (true) {
+            val nowNs = withFrameNanos { it }
+            val dt = ((nowNs - lastNs) / 1_000_000_000f).coerceIn(0.001f, 0.04f)
+            lastNs = nowNs
+            animTime += dt
+            screenShake = (screenShake - 48f * dt).coerceAtLeast(0f)
+
+            val itS = sparks.listIterator()
+            while (itS.hasNext()) {
+                val s = itS.next()
+                s.life -= dt
+                if (s.life <= 0f) {
+                    itS.remove()
+                } else {
+                    s.x += s.vx * dt
+                    s.y += s.vy * dt
+                    s.vy += 0.65f * dt
+                }
+            }
+            val itR = rings.listIterator()
+            while (itR.hasNext()) {
+                val r = itR.next()
+                r.life -= dt
+                if (r.life <= 0f) itR.remove()
+            }
+        }
+    }
+
+    LaunchedEffect(playerPunchReach) {
+        if (playerPunchReach > 0f) {
+            delay(150L)
+            playerPunchReach = 0f
+        }
+    }
+    LaunchedEffect(botPunchReach) {
+        if (botPunchReach > 0f) {
+            delay(180L)
+            botPunchReach = 0f
+        }
+    }
+
+    // Rival Bot AI Loop scaled by Rival's speedFactor
+    LaunchedEffect(matchNonce, finished, selectedRival) {
+        while (!finished) {
+            val waitMs = (1650L / selectedRival.speedFactor).toLong()
+            delay(waitMs)
+            if (finished) break
+            if (botDizzy) {
+                botDizzy = false
+                popText = "${selectedRival.displayName} başını sallıyor!"
+                continue
+            }
+            botWindup = true
+            popText = "${selectedRival.displayName} hazırlanıyor! Kalkan tut!"
+            delay((820L / selectedRival.speedFactor).toLong())
+            if (finished) break
+            if (botWindup) {
+                botWindup = false
+                botPunchReach = 1.15f
+                onPlaySound(SoundEffect.PUNCH_FOAM)
+                if (playerGuarding) {
+                    skillCharge = (skillCharge + 28).coerceAtMost(100)
+                    spawnBurst(0.38f, 0.45f, SkyHorizon, 12, 8f)
+                    popText = "🛡️ KALKAN SEKTİRDİ! +28 Skil Enerjisi!"
+                } else {
+                    comboCount = 0
+                    playerEnergy = (playerEnergy - selectedRival.attackPower).coerceAtLeast(0)
+                    spawnBurst(0.32f, 0.44f, selectedRival.gloveColor, 12, 11f)
+                    popText = "BOİNG! Yumuşak eldiven değdi!"
+                    if (playerEnergy == 0) {
+                        finishMatch(playerWon = false)
+                    }
+                }
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF14214A), Color(0xFF284794), Color(0xFF3E77CF))
+                )
+            )
+            .safeDrawingPadding()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Top HUD: Home + Energy Bars + Quick Character & Rival Switcher
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(shape = CircleShape, color = CosmicNavy.copy(alpha = 0.80f)) {
+                    IconButton(onClick = onExitToMenu, modifier = Modifier.testTag("boxing_home_button")) {
+                        Icon(Icons.Rounded.Home, contentDescription = "Ana Menü", tint = Color.White)
+                    }
+                }
+
+                // Player Energy + Hero Quick Switch
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White.copy(alpha = 0.94f),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ExplorerAvatarBadge(settings = settings, size = 38.dp, showPetBadge = false)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "${settings.character.skillEmoji} ${settings.character.displayName} ($playerEnergy)",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = CosmicNavy
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    ExplorerCharacter.entries.forEach { ch ->
+                                        val isSel = ch == settings.character
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = if (isSel) SunnyGold else Color(0xFFE6EEF8),
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .size(28.dp)
+                                                .clickable {
+                                                    onSelectCharacter(ch)
+                                                    onPlaySound(SoundEffect.BUTTON)
+                                                }
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(ch.skillEmoji, fontSize = 13.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            LinearProgressIndicator(
+                                progress = { playerEnergy / 100f },
+                                color = EmeraldGrass,
+                                trackColor = Color(0xFFE0ECF8),
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                            )
+                        }
+                    }
+                }
+
+                // Rival Bot Energy + Rival Switcher
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White.copy(alpha = 0.94f),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                BoxingRival.entries.forEach { rival ->
+                                    val isSel = rival == selectedRival
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isSel) rival.bodyColor else Color(0xFFEAEFF8),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clickable {
+                                                resetMatch(rival)
+                                                onPlaySound(SoundEffect.BUTTON)
+                                            }
+                                    ) {
+                                        Text(
+                                            text = rival.badgeText,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isSel) Color.White else CosmicNavy,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = "${selectedRival.displayName} ($botEnergy)",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = CoralAction
+                            )
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        LinearProgressIndicator(
+                            progress = { botEnergy.toFloat() / selectedRival.maxEnergy.toFloat() },
+                            color = selectedRival.bodyColor,
+                            trackColor = Color(0xFFFFE4E0),
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                        )
+                    }
+                }
+            }
+
+            // Center Dynamic Cartoon Arena with Shockwaves, Particles & Camera Shake
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    val shakeX = if (screenShake > 0.2f) sin(animTime * 68f) * screenShake else 0f
+                    val shakeY = if (screenShake > 0.2f) cos(animTime * 57f) * screenShake * 0.7f else 0f
+
+                    // Spotlight cones from stadium ceiling
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0x55FFF3B0), Color.Transparent),
+                            center = Offset(w * 0.5f, h * 0.45f),
+                            radius = h * 0.65f
+                        ),
+                        radius = h * 0.65f,
+                        center = Offset(w * 0.5f, h * 0.45f)
+                    )
+
+                    // Ring Canvas Mat + Corner Posts
+                    drawRoundRect(
+                        color = Color(0xFF4795E8),
+                        topLeft = Offset(w * 0.08f + shakeX, h * 0.56f + shakeY),
+                        size = Size(w * 0.84f, h * 0.38f),
+                        cornerRadius = CornerRadius(36f, 36f)
+                    )
+                    drawRoundRect(
+                        color = Color(0xFF8BE2FF),
+                        topLeft = Offset(w * 0.11f + shakeX, h * 0.59f + shakeY),
+                        size = Size(w * 0.78f, h * 0.30f),
+                        cornerRadius = CornerRadius(28f, 28f)
+                    )
+                    for (ry in listOf(0.47f, 0.56f)) {
+                        drawLine(
+                            color = SunnyGold,
+                            start = Offset(w * 0.10f + shakeX, h * ry + shakeY),
+                            end = Offset(w * 0.90f + shakeX, h * ry + shakeY),
+                            strokeWidth = 7f
+                        )
+                    }
+
+                    // Player Hero Fighter (Left)
+                    val bobP = sin(animTime * 5.2f) * (h * 0.015f)
+                    val px = w * 0.31f + animPlayerPunch * (w * 0.15f) + shakeX
+                    val py = h * 0.46f + bobP + shakeY
+
+                    // Shadow
+                    drawOval(Color(0x330B1430), topLeft = Offset(px - h * 0.18f, h * 0.66f + shakeY), size = Size(h * 0.36f, h * 0.08f))
+                    // Hero Cape / Jet flame
+                    if (settings.character == ExplorerCharacter.ATLAS) {
+                        drawCircle(Color(0xFFFF922E), radius = h * 0.08f, center = Offset(px - h * 0.18f, py + h * 0.08f))
+                    } else if (settings.character == ExplorerCharacter.MINA) {
+                        drawCircle(Color(0xFFFF6EC7), radius = h * 0.11f, center = Offset(px - h * 0.14f, py + h * 0.07f))
+                    }
+                    // Torso + Head
+                    drawCircle(settings.outfit.primaryColor, radius = h * 0.18f, center = Offset(px, py + h * 0.06f))
+                    if (settings.character == ExplorerCharacter.ELIF || settings.character == ExplorerCharacter.MINA) {
+                        drawCircle(Color(0xFF4A2B1D), radius = h * 0.07f, center = Offset(px - h * 0.10f, py - h * 0.12f))
+                    }
+                    drawCircle(Color(0xFFFFD8B8), radius = h * 0.13f, center = Offset(px, py - h * 0.12f))
+                    if (settings.character == ExplorerCharacter.ATLAS) {
+                        drawRoundRect(
+                            color = Color(0xFF28B5FF),
+                            topLeft = Offset(px + h * 0.01f, py - h * 0.16f),
+                            size = Size(h * 0.12f, h * 0.06f),
+                            cornerRadius = CornerRadius(10f, 10f)
+                        )
+                    } else {
+                        drawCircle(CosmicNavy, radius = h * 0.02f, center = Offset(px + h * 0.06f, py - h * 0.13f))
+                    }
+                    // Guard shield aura
+                    if (playerGuarding) {
+                        drawCircle(
+                            color = SkyHorizon.copy(alpha = 0.32f),
+                            radius = h * 0.28f,
+                            center = Offset(px + h * 0.06f, py)
+                        )
+                        drawCircle(
+                            color = SkyHorizon,
+                            radius = h * 0.28f,
+                            center = Offset(px + h * 0.06f, py),
+                            style = Stroke(width = 6f)
+                        )
+                    }
+                    // Oversized Soft Foam Glove (Player)
+                    val gloveX = px + h * 0.20f + animPlayerPunch * (h * 0.22f)
+                    val gloveY = if (playerGuarding) py - h * 0.06f else py + h * 0.03f
+                    drawCircle(if (playerGuarding) SkyHorizon else SunnyGold, radius = h * 0.105f, center = Offset(gloveX, gloveY))
+                    drawCircle(Color.White.copy(alpha = 0.65f), radius = h * 0.036f, center = Offset(gloveX - h * 0.03f, gloveY - h * 0.03f))
+
+                    // Rival Bot Fighter (Right)
+                    val bobB = sin(animTime * 4.8f + 1.5f) * (h * 0.015f)
+                    val bx = w * 0.69f - animBotPunch * (w * 0.15f) + shakeX
+                    val by = h * 0.46f + bobB + shakeY
+
+                    drawOval(Color(0x330B1430), topLeft = Offset(bx - h * 0.18f, h * 0.66f + shakeY), size = Size(h * 0.36f, h * 0.08f))
+                    drawCircle(
+                        color = if (botWindup) Color(0xFFFF8A33) else selectedRival.bodyColor,
+                        radius = h * 0.19f,
+                        center = Offset(bx, by + h * 0.05f)
+                    )
+                    drawCircle(Color(0xFFE6F4FF), radius = h * 0.13f, center = Offset(bx, by - h * 0.13f))
+                    // Robot Visor
+                    drawRoundRect(
+                        color = CosmicNavy,
+                        topLeft = Offset(bx - h * 0.10f, by - h * 0.16f),
+                        size = Size(h * 0.14f, h * 0.06f),
+                        cornerRadius = CornerRadius(8f, 8f)
+                    )
+                    // Dizzy Orbiting Stars above rival when countered!
+                    if (botDizzy) {
+                        for (sIdx in 0 until 3) {
+                            val a = animTime * 7f + sIdx * 2.09f
+                            drawCircle(
+                                color = SunnyGold,
+                                radius = h * 0.025f,
+                                center = Offset(bx + cos(a) * h * 0.14f, by - h * 0.30f + sin(a) * h * 0.04f)
+                            )
+                        }
+                    }
+                    // Rival Soft Foam Glove
+                    val bGloveX = bx - h * 0.21f - animBotPunch * (h * 0.22f)
+                    val bGloveY = if (botWindup) by - h * 0.09f else by + h * 0.03f
+                    drawCircle(selectedRival.gloveColor, radius = h * 0.105f, center = Offset(bGloveX, bGloveY))
+                    drawCircle(Color.White.copy(alpha = 0.55f), radius = h * 0.035f, center = Offset(bGloveX - h * 0.025f, bGloveY - h * 0.025f))
+
+                    // Expanding Impact Shockwave Rings
+                    rings.forEach { ring ->
+                        val frac = 1f - (ring.life / ring.maxLife).coerceIn(0f, 1f)
+                        drawCircle(
+                            color = ring.color.copy(alpha = (1f - frac) * 0.85f),
+                            radius = h * 0.08f + ring.maxRadius * w * frac,
+                            center = Offset(ring.x * w, ring.y * h),
+                            style = Stroke(width = 8f * (1f - frac) + 2f)
+                        )
+                    }
+
+                    // Spark & Star Burst Particles
+                    sparks.forEach { s ->
+                        val alpha = (s.life / s.maxLife).coerceIn(0f, 1f)
+                        drawCircle(
+                            color = s.color.copy(alpha = alpha),
+                            radius = s.radius * (0.4f + 0.6f * alpha),
+                            center = Offset(s.x * w, s.y * h)
+                        )
+                    }
+                }
+
+                // Comic Impact Callout Banner
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = SunnyGold,
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp)
+                ) {
+                    Text(
+                        text = popText,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = CosmicNavy,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            // Bottom Tactile Action Controls (Guard, Left, Right, Special Skill!)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = {
+                        playerGuarding = !playerGuarding
+                        onPlaySound(SoundEffect.BUTTON)
+                        popText = if (playerGuarding) "🛡️ Kalkan Açık! Vuruşu blokla!" else "Saldırıya Hazır!"
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (playerGuarding) SkyHorizon else CosmicNavy.copy(alpha = 0.88f)
+                    ),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.weight(0.95f).height(58.dp).testTag("boxing_guard_button")
+                ) {
+                    Icon(Icons.Rounded.Shield, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text(if (playerGuarding) "KALKAN AÇIK" else "KALKAN", style = MaterialTheme.typography.titleMedium)
+                }
+
+                Button(
+                    onClick = { playerStrike("LEFT") },
+                    colors = ButtonDefaults.buttonColors(containerColor = SunnyGold, contentColor = CosmicNavy),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.weight(1f).height(58.dp).testTag("boxing_left_button")
+                ) {
+                    Text("🥊 SOL EL", style = MaterialTheme.typography.titleMedium)
+                }
+
+                Button(
+                    onClick = { playerStrike("RIGHT") },
+                    colors = ButtonDefaults.buttonColors(containerColor = CoralAction),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.weight(1f).height(58.dp).testTag("boxing_right_button")
+                ) {
+                    Text("🥊 SAĞ EL", style = MaterialTheme.typography.titleMedium)
+                }
+
+                Button(
+                    onClick = { playerStrike("SPECIAL") },
+                    enabled = skillCharge >= 100,
+                    colors = ButtonDefaults.buttonColors(containerColor = BerryPurple),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.weight(1.25f).height(58.dp).testTag("boxing_special_button")
+                ) {
+                    Text(
+                        text = "${settings.character.skillEmoji} ${settings.character.skillName} (%$skillCharge)",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+            }
+        }
+
+        if (finished) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 12.dp,
+                    modifier = Modifier.widthIn(max = 420.dp).padding(16.dp).testTag("boxing_victory_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            repeat(3) { i ->
+                                Icon(
+                                    Icons.Rounded.Star,
+                                    contentDescription = null,
+                                    tint = if (i < earnedStars) SunnyGold else Color(0xFFD5E1EE),
+                                    modifier = Modifier.size(40.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = if (botEnergy == 0) "Süper Boks Şampiyonu!" else "Keyifli Maçtı!",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = CosmicNavy
+                        )
+                        Text(
+                            text = "${settings.character.displayName} +$earnedStars Yıldız kazandı!",
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = { resetMatch() },
+                                modifier = Modifier.weight(1f).height(50.dp)
+                            ) {
+                                Icon(Icons.Rounded.Refresh, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Tekrar")
+                            }
+                            Button(
+                                onClick = onExitToMenu,
+                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldGrass),
+                                modifier = Modifier.weight(1f).height(50.dp)
+                            ) {
+                                Icon(Icons.Rounded.Home, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Menü")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

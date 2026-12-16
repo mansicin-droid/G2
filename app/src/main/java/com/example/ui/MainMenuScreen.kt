@@ -2,13 +2,13 @@ package com.example.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,14 +22,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.NewReleases
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SportsMma
+import androidx.compose.material.icons.rounded.SportsSoccer
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -42,15 +49,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.DailyQuestCatalog
+import com.example.data.GameModeId
 import com.example.data.GameSettings
 import com.example.ui.theme.BerryPurple
 import com.example.ui.theme.CosmicNavy
@@ -65,7 +74,8 @@ fun MainMenuScreen(
     settings: GameSettings,
     updateState: UpdateCheckResult,
     menuBanner: String?,
-    onPlayLevelOne: () -> Unit,
+    onSelectMode: (GameModeId) -> Unit,
+    onOpenCharacterStudio: () -> Unit,
     onOpenOnlineHub: () -> Unit,
     onOpenParentalControls: () -> Unit,
     onOpenTutorial: () -> Unit,
@@ -94,22 +104,34 @@ fun MainMenuScreen(
             if (isWide) {
                 Row(
                     modifier = Modifier
-                        .widthIn(max = 1020.dp)
+                        .widthIn(max = 1060.dp)
                         .fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    HeroArtCard(
-                        bestStars = settings.bestLevel1Stars,
+                    Column(
                         modifier = Modifier
-                            .weight(1.05f)
-                            .fillMaxHeight(0.94f)
-                    )
-                    MenuActionsColumn(
+                            .weight(0.88f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        HeroArtCard(
+                            totalStars = settings.totalStars,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
+                        ExplorerProfileStripCard(
+                            settings = settings,
+                            onEditProfile = onOpenCharacterStudio
+                        )
+                    }
+
+                    MenuModesAndActionsColumn(
                         settings = settings,
                         updateState = updateState,
                         menuBanner = menuBanner,
-                        onPlayLevelOne = onPlayLevelOne,
+                        onSelectMode = onSelectMode,
                         onOpenOnlineHub = onOpenOnlineHub,
                         onOpenParentalControls = onOpenParentalControls,
                         onOpenTutorial = onOpenTutorial,
@@ -117,7 +139,8 @@ fun MainMenuScreen(
                         onOpenUpdateDialog = onOpenUpdateDialog,
                         onDismissBanner = onDismissBanner,
                         modifier = Modifier
-                            .weight(0.95f)
+                            .weight(1.12f)
+                            .fillMaxHeight()
                             .verticalScroll(rememberScrollState())
                     )
                 }
@@ -127,20 +150,24 @@ fun MainMenuScreen(
                         .widthIn(max = 560.dp)
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     HeroArtCard(
-                        bestStars = settings.bestLevel1Stars,
+                        totalStars = settings.totalStars,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(230.dp)
+                            .height(190.dp)
                     )
-                    MenuActionsColumn(
+                    ExplorerProfileStripCard(
+                        settings = settings,
+                        onEditProfile = onOpenCharacterStudio
+                    )
+                    MenuModesAndActionsColumn(
                         settings = settings,
                         updateState = updateState,
                         menuBanner = menuBanner,
-                        onPlayLevelOne = onPlayLevelOne,
+                        onSelectMode = onSelectMode,
                         onOpenOnlineHub = onOpenOnlineHub,
                         onOpenParentalControls = onOpenParentalControls,
                         onOpenTutorial = onOpenTutorial,
@@ -157,11 +184,11 @@ fun MainMenuScreen(
 
 @Composable
 private fun HeroArtCard(
-    bestStars: Int,
+    totalStars: Int,
     modifier: Modifier = Modifier
 ) {
     Card(
-        shape = RoundedCornerShape(30.dp),
+        shape = RoundedCornerShape(26.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         modifier = modifier
     ) {
@@ -177,20 +204,19 @@ private fun HeroArtCard(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, CosmicNavy.copy(alpha = 0.72f))
+                            colors = listOf(Color.Transparent, CosmicNavy.copy(alpha = 0.78f))
                         )
                     )
             )
-            // Top-right Star Badge
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = CosmicNavy.copy(alpha = 0.85f),
+                color = CosmicNavy.copy(alpha = 0.88f),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(14.dp)
+                    .padding(12.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -198,10 +224,10 @@ private fun HeroArtCard(
                         imageVector = Icons.Rounded.Star,
                         contentDescription = null,
                         tint = SunnyGold,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "$bestStars / 3 Yıldız",
+                        text = "$totalStars Toplam Yıldız",
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White
                     )
@@ -211,16 +237,16 @@ private fun HeroArtCard(
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(20.dp)
+                    .padding(16.dp)
             ) {
                 Text(
                     text = stringResource(id = R.string.app_name),
-                    style = MaterialTheme.typography.displayLarge,
+                    style = MaterialTheme.typography.headlineLarge,
                     color = Color.White
                 )
                 Text(
                     text = stringResource(id = R.string.menu_subtitle),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = Color(0xFFD9EEFF)
                 )
             }
@@ -229,11 +255,65 @@ private fun HeroArtCard(
 }
 
 @Composable
-private fun MenuActionsColumn(
+private fun ExplorerProfileStripCard(
+    settings: GameSettings,
+    onEditProfile: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 4.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("explorer_studio_card")
+            .clickable { onEditProfile() }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                ExplorerAvatarBadge(settings = settings, size = 54.dp)
+                Column {
+                    Text(
+                        text = "${settings.character.skillEmoji} ${settings.character.displayName} • ${settings.pet.displayName}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = CosmicNavy
+                    )
+                    Text(
+                        text = "Özel Yetenek: ${settings.character.skillName} • ${settings.outfit.displayName}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Button(
+                onClick = onEditProfile,
+                colors = ButtonDefaults.buttonColors(containerColor = SkyHorizon),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag("open_character_studio_button")
+            ) {
+                Icon(Icons.Rounded.Face, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("Kâşifi Seç")
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuModesAndActionsColumn(
     settings: GameSettings,
     updateState: UpdateCheckResult,
     menuBanner: String?,
-    onPlayLevelOne: () -> Unit,
+    onSelectMode: (GameModeId) -> Unit,
     onOpenOnlineHub: () -> Unit,
     onOpenParentalControls: () -> Unit,
     onOpenTutorial: () -> Unit,
@@ -242,15 +322,18 @@ private fun MenuActionsColumn(
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val quest = DailyQuestCatalog.questForDate(settings.usageDateIso.ifBlank { "2026-12-16" })
+    val questDone = settings.isDailyQuestCompletedToday
+
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         if (menuBanner != null) {
             Button(
                 onClick = onDismissBanner,
                 colors = ButtonDefaults.buttonColors(containerColor = CosmicNavy, contentColor = Color.White),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(menuBanner, style = MaterialTheme.typography.bodyMedium)
@@ -259,195 +342,208 @@ private fun MenuActionsColumn(
         if (updateState is UpdateCheckResult.UpdateAvailable) {
             Button(
                 onClick = onOpenUpdateDialog,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = SunnyGold,
-                    contentColor = CosmicNavy
-                ),
-                shape = RoundedCornerShape(22.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .testTag("menu_update_banner")
+                colors = ButtonDefaults.buttonColors(containerColor = SunnyGold, contentColor = CosmicNavy),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("menu_update_banner")
             ) {
                 Icon(Icons.Rounded.NewReleases, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Yeni Sürüm Hazır: ${updateState.versionTag}",
-                    style = MaterialTheme.typography.titleLarge
-                )
+                Text("Yeni Sürüm Hazır: ${updateState.versionTag}", style = MaterialTheme.typography.titleMedium)
             }
         }
-        // Active Playable Mode Card: Macera - Bölüm 1
+
+        // Optional Daily Quest Card (No penalty if missed!)
         Surface(
-            shape = RoundedCornerShape(26.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 4.dp,
-            shadowElevation = 4.dp,
-            modifier = Modifier.fillMaxWidth()
+            shape = RoundedCornerShape(18.dp),
+            color = if (questDone) EmeraldGrass.copy(alpha = 0.16f) else SunnyGold.copy(alpha = 0.22f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("daily_quest_card")
+                .clickable { onSelectMode(quest.targetMode) }
         ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = EmeraldGrass.copy(alpha = 0.16f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Explore,
-                            contentDescription = null,
-                            tint = EmeraldGrass,
-                            modifier = Modifier
-                                .padding(10.dp)
-                                .size(28.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(id = R.string.level_one_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = EmeraldGrass
-                        )
-                        Text(
-                            text = stringResource(id = R.string.level_one_subtitle),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = CosmicNavy
-                        )
-                    }
-                }
-
-                // Star progress row
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    repeat(3) { idx ->
-                        val earned = idx < settings.bestLevel1Stars
-                        Icon(
-                            imageVector = Icons.Rounded.Star,
-                            contentDescription = null,
-                            tint = if (earned) SunnyGold else Color(0xFFD5E1EE),
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Çevrimdışı Macera • Kaan ile Keşfet",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Button(
-                    onClick = onPlayLevelOne,
-                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldGrass),
-                    shape = RoundedCornerShape(22.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(64.dp)
-                        .testTag("play_adventure_button")
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
+                        imageVector = if (questDone) Icons.Rounded.CheckCircle else Icons.Rounded.TaskAlt,
                         contentDescription = null,
-                        modifier = Modifier.size(30.dp)
+                        tint = if (questDone) EmeraldGrass else CosmicNavy,
+                        modifier = Modifier.size(26.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(id = R.string.play_adventure),
-                        style = MaterialTheme.typography.headlineMedium
+                    Column {
+                        Text(
+                            text = if (questDone) "Günlük Görev Tamamlandı! (+${quest.rewardStars} ⭐)" else quest.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = CosmicNavy
+                        )
+                        Text(
+                            text = "Tamamen isteğe bağlı • Kaçırınca ceza yok!",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (!questDone) {
+                    Text("+${quest.rewardStars} ⭐", style = MaterialTheme.typography.titleMedium, color = CosmicNavy)
+                }
+            }
+        }
+
+        // Modular 6 Game Modes Grid (2 columns x 3 rows)
+        val modes = GameModeId.entries
+        for (rowIdx in 0 until 3) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                for (colIdx in 0 until 2) {
+                    val mode = modes[rowIdx * 2 + colIdx]
+                    ModeTileCard(
+                        mode = mode,
+                        stars = when (mode) {
+                            GameModeId.ADVENTURE -> settings.bestLevel1Stars
+                            GameModeId.RACE -> settings.bestRaceStars
+                            GameModeId.BOXING -> settings.bestBoxingStars
+                            GameModeId.SOCCER -> settings.bestSoccerStars
+                            GameModeId.PUZZLE -> settings.bestPuzzleStars
+                            GameModeId.ISLAND -> null
+                        },
+                        decorCount = if (mode == GameModeId.ISLAND) settings.islandDecorSlots.size else 0,
+                        onClick = { onSelectMode(mode) },
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
         }
 
-        Button(
-            onClick = onOpenOnlineHub,
-            colors = ButtonDefaults.buttonColors(containerColor = BerryPurple),
-            shape = RoundedCornerShape(22.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(60.dp)
-                .testTag("online_friends_button")
-        ) {
-            Icon(Icons.Rounded.Group, contentDescription = null, modifier = Modifier.size(28.dp))
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = if (settings.onlineEnabled) "Arkadaşlar, Online & Sohbet" else "Online & Arkadaşlar (Ebeveyn Onaylı)",
-                style = MaterialTheme.typography.titleLarge
-            )
-        }
-
+        // Social & Utility Row
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            Button(
+                onClick = onOpenOnlineHub,
+                colors = ButtonDefaults.buttonColors(containerColor = BerryPurple),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .weight(1.3f)
+                    .height(52.dp)
+                    .testTag("online_friends_button")
+            ) {
+                Icon(Icons.Rounded.Group, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(if (settings.onlineEnabled) "Arkadaşlar" else "Online (Ebeveyn)", style = MaterialTheme.typography.titleMedium)
+            }
+
             OutlinedButton(
                 onClick = onOpenTutorial,
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(56.dp)
-                    .testTag("tutorial_button")
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.weight(0.85f).height(52.dp).testTag("tutorial_button")
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.HelpOutline,
-                    contentDescription = null,
-                    tint = SkyHorizon
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(id = R.string.how_to_play),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = CosmicNavy
-                )
+                Icon(Icons.Rounded.HelpOutline, contentDescription = "Öğretici", tint = SkyHorizon)
+                Spacer(Modifier.width(4.dp))
+                Text("Nasıl?", color = CosmicNavy)
             }
 
             OutlinedButton(
                 onClick = onOpenSettings,
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(56.dp)
-                    .testTag("settings_button")
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.weight(0.85f).height(52.dp).testTag("settings_button")
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Settings,
-                    contentDescription = null,
-                    tint = CosmicNavy
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(id = R.string.settings_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = CosmicNavy
-                )
+                Icon(Icons.Rounded.Settings, contentDescription = "Ayarlar", tint = CosmicNavy)
+                Spacer(Modifier.width(4.dp))
+                Text("Ayar", color = CosmicNavy)
+            }
+
+            OutlinedButton(
+                onClick = onOpenParentalControls,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.weight(0.95f).height(52.dp).testTag("parental_controls_button")
+            ) {
+                Icon(Icons.Rounded.Shield, contentDescription = "Ebeveyn", tint = SkyHorizon)
+                Spacer(Modifier.width(4.dp))
+                Text("Ebeveyn", color = CosmicNavy)
             }
         }
+    }
+}
 
-        OutlinedButton(
-            onClick = onOpenParentalControls,
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .testTag("parental_controls_button")
+@Composable
+private fun ModeTileCard(
+    mode: GameModeId,
+    stars: Int?,
+    decorCount: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val icon: ImageVector = when (mode) {
+        GameModeId.ADVENTURE -> Icons.Rounded.Explore
+        GameModeId.RACE -> Icons.Rounded.DirectionsRun
+        GameModeId.BOXING -> Icons.Rounded.SportsMma
+        GameModeId.SOCCER -> Icons.Rounded.SportsSoccer
+        GameModeId.PUZZLE -> Icons.Rounded.Extension
+        GameModeId.ISLAND -> Icons.Rounded.Park
+    }
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 3.dp,
+        shadowElevation = 4.dp,
+        modifier = modifier
+            .testTag("mode_card_${mode.id}")
+            .clickable { onClick() }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Shield,
-                contentDescription = null,
-                tint = SkyHorizon
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "Ebeveyn ve Güvenlik Kontrolü",
-                style = MaterialTheme.typography.titleMedium,
-                color = CosmicNavy
-            )
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = mode.accentColor.copy(alpha = 0.16f)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = mode.accentColor,
+                    modifier = Modifier.padding(10.dp).size(26.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(mode.title, style = MaterialTheme.typography.titleMedium, color = CosmicNavy)
+                Text(
+                    text = mode.subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+                if (stars != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        repeat(3) { idx ->
+                            Icon(
+                                imageVector = Icons.Rounded.Star,
+                                contentDescription = null,
+                                tint = if (idx < stars) SunnyGold else Color(0xFFD5E1EE),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "$decorCount Süs Yerleşti",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = mode.accentColor
+                    )
+                }
+            }
         }
     }
 }

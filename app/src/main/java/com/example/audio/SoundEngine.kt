@@ -17,7 +17,10 @@ enum class SoundEffect {
     WIND,
     RESPAWN,
     VICTORY,
-    BUTTON
+    BUTTON,
+    PUNCH_FOAM,
+    GOAL,
+    PUZZLE_MATCH
 }
 
 /**
@@ -166,6 +169,9 @@ class SoundEngine {
                 SoundEffect.RESPAWN -> synthSweep(520.0, 340.0, 0.22, 0.22)
                 SoundEffect.VICTORY -> synthChime(doubleArrayOf(523.25, 659.25, 783.99, 1046.50, 1318.51), 0.14, 0.38)
                 SoundEffect.BUTTON -> synthSweep(520.0, 640.0, 0.06, 0.20)
+                SoundEffect.PUNCH_FOAM -> synthSweep(260.0, 120.0, 0.11, 0.30)
+                SoundEffect.GOAL -> synthChime(doubleArrayOf(587.33, 739.99, 880.0, 1174.66), 0.12, 0.36)
+                SoundEffect.PUZZLE_MATCH -> synthChime(doubleArrayOf(783.99, 1046.50), 0.10, 0.28)
             }
             playPcmOneShot(samples)
         }

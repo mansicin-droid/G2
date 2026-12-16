@@ -560,4 +560,20 @@ object MeshFactory {
         }
         return b.build()
     }
+
+    /** Vertical circular medallion facing +Z with upright UVs for on-device face portrait */
+    fun createVerticalFaceDisc(segments: Int = 24): Mesh {
+        val b = Builder()
+        val r = 0.5f
+        for (i in 0 until segments) {
+            val a0 = (2.0 * PI * i / segments).toFloat()
+            val a1 = (2.0 * PI * (i + 1) / segments).toFloat()
+            val x0 = cos(a0) * r; val y0 = sin(a0) * r
+            val x1 = cos(a1) * r; val y1 = sin(a1) * r
+            b.v(0f, 0f, 0f, 0f, 0f, 1f, 0.5f, 0.5f, 1f, 1f, 1f)
+            b.v(x0, y0, 0f, 0f, 0f, 1f, 0.5f + x0, 0.5f - y0, 1f, 1f, 1f)
+            b.v(x1, y1, 0f, 0f, 0f, 1f, 0.5f + x1, 0.5f - y1, 1f, 1f, 1f)
+        }
+        return b.build()
+    }
 }
