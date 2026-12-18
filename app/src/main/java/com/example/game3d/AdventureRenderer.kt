@@ -367,19 +367,19 @@ class AdventureRenderer(
             drawMesh(cylinderMesh, textures.woodTex, 0.72f, 0.52f, 0.38f, 0.08f, shadowPass)
 
             if (i % 2 == 0) {
-                // Lush layered pine tree
+                // Lush layered pine tree with leaf foliage texture
                 Math3D.setTransform(modelMatrix, tree.x, tree.y + 1.95f * s, tree.z, rotZDeg = sway, sx = 2.0f * s, sy = 1.5f * s, sz = 2.0f * s)
-                drawMesh(coneMesh, textures.whiteTex, 0.16f, 0.74f, 0.34f, 0.12f, shadowPass)
+                drawMesh(coneMesh, textures.leafTex, 0.18f, 0.78f, 0.36f, 0.14f, shadowPass)
                 Math3D.setTransform(modelMatrix, tree.x, tree.y + 2.75f * s, tree.z, rotZDeg = sway * 1.2f, sx = 1.5f * s, sy = 1.3f * s, sz = 1.5f * s)
-                drawMesh(coneMesh, textures.whiteTex, 0.24f, 0.85f, 0.40f, 0.14f, shadowPass)
+                drawMesh(coneMesh, textures.leafTex, 0.28f, 0.90f, 0.44f, 0.16f, shadowPass)
             } else {
-                // Puffy triple-crown leafy tree
+                // Puffy triple-crown leafy tree with leaf foliage texture
                 Math3D.setTransform(modelMatrix, tree.x, tree.y + 2.15f * s, tree.z, rotZDeg = sway, sx = 1.95f * s, sy = 1.65f * s, sz = 1.95f * s)
-                drawMesh(smoothSphereMesh, textures.whiteTex, 0.18f, 0.78f, 0.32f, 0.12f, shadowPass)
+                drawMesh(smoothSphereMesh, textures.leafTex, 0.20f, 0.82f, 0.34f, 0.14f, shadowPass)
                 Math3D.setTransform(modelMatrix, tree.x + 0.48f * s, tree.y + 2.65f * s, tree.z - 0.25f * s, sx = 1.35f * s, sy = 1.25f * s, sz = 1.35f * s)
-                drawMesh(smoothSphereMesh, textures.whiteTex, 0.28f, 0.88f, 0.38f, 0.14f, shadowPass)
+                drawMesh(smoothSphereMesh, textures.leafTex, 0.30f, 0.92f, 0.40f, 0.16f, shadowPass)
                 Math3D.setTransform(modelMatrix, tree.x - 0.45f * s, tree.y + 2.50f * s, tree.z + 0.30f * s, sx = 1.20f * s, sy = 1.15f * s, sz = 1.20f * s)
-                drawMesh(smoothSphereMesh, textures.whiteTex, 0.22f, 0.82f, 0.35f, 0.14f, shadowPass)
+                drawMesh(smoothSphereMesh, textures.leafTex, 0.24f, 0.86f, 0.38f, 0.16f, shadowPass)
             }
         }
 
@@ -420,12 +420,12 @@ class AdventureRenderer(
             drawMesh(cylinderMesh, textures.whiteTex, 0.96f, 0.94f, 0.88f, 0.16f, shadowPass)
             Math3D.setTransform(modelMatrix, tr.x, tr.y + 0.22f * sy, tr.z, sx = tr.radius * 1.15f, sy = 0.35f * sy, sz = tr.radius * 1.15f)
             drawMesh(torusMesh, textures.whiteTex, 1.0f, 0.82f, 0.20f, 0.45f, shadowPass)
-            // Smooth rounded mushroom cap
+            // Smooth rounded spotted toadstool mushroom cap
             Math3D.setTransform(modelMatrix, tr.x, tr.y + 0.44f * sy, tr.z, sx = tr.radius * 2.15f, sy = 0.42f * sy, sz = tr.radius * 2.15f)
-            drawMesh(smoothSphereMesh, textures.whiteTex, 1.0f, 0.30f, 0.26f, 0.32f, shadowPass)
+            drawMesh(smoothSphereMesh, textures.mushroomTex, 1.0f, 1.0f, 1.0f, 0.38f, shadowPass)
             // Center golden star target ring
             Math3D.setTransform(modelMatrix, tr.x, tr.y + 0.62f * sy, tr.z, sx = tr.radius * 0.95f, sy = 0.24f * sy, sz = tr.radius * 0.95f)
-            drawMesh(torusMesh, textures.whiteTex, 1.0f, 0.95f, 0.45f, 0.38f, shadowPass)
+            drawMesh(torusMesh, textures.metalTex, 1.0f, 0.95f, 0.45f, 0.48f, shadowPass)
         }
 
         // 8. Checkpoint Flags
@@ -515,17 +515,17 @@ class AdventureRenderer(
         drawMesh(unitBoxMesh, textures.rockTex, 1.0f, 0.98f, 0.95f, 0.12f, shadowPass)
         Math3D.setTransform(modelMatrix, g.x + 1.95f, g.y + 0.35f, g.z, sx = 0.95f, sy = 0.70f, sz = 0.95f)
         drawMesh(unitBoxMesh, textures.rockTex, 1.0f, 0.98f, 0.95f, 0.12f, shadowPass)
-        // Pillars
+        // Pillars with brushed metal/marble finish
         Math3D.setTransform(modelMatrix, g.x - 1.95f, g.y + 2.0f, g.z, sx = 0.52f, sy = 2.8f, sz = 0.52f)
-        drawMesh(cylinderMesh, textures.whiteTex, 0.96f, 0.94f, 0.88f, 0.25f, shadowPass)
+        drawMesh(cylinderMesh, textures.metalTex, 0.98f, 0.96f, 0.90f, 0.45f, shadowPass)
         Math3D.setTransform(modelMatrix, g.x + 1.95f, g.y + 2.0f, g.z, sx = 0.52f, sy = 2.8f, sz = 0.52f)
-        drawMesh(cylinderMesh, textures.whiteTex, 0.96f, 0.94f, 0.88f, 0.25f, shadowPass)
+        drawMesh(cylinderMesh, textures.metalTex, 0.98f, 0.96f, 0.90f, 0.45f, shadowPass)
         // Curved Portal Ring & Crown
         Math3D.setTransform(modelMatrix, g.x, g.y + 3.45f, g.z, rotXDeg = 90f, sx = 3.85f, sy = 0.65f, sz = 2.35f)
-        drawMesh(torusMesh, textures.whiteTex, 0.22f, 0.72f, 1.0f, 0.45f, shadowPass)
+        drawMesh(torusMesh, textures.metalTex, 0.24f, 0.76f, 1.0f, 0.60f, shadowPass)
         val spin = (world.worldTime * 80f) % 360f
         Math3D.setTransform(modelMatrix, g.x, g.y + 4.85f, g.z, rotYDeg = spin, sx = 1.25f, sy = 1.25f, sz = 1.25f)
-        drawMesh(starMesh, textures.whiteTex, 1.0f, 0.95f, 0.42f, 0.6f, shadowPass)
+        drawMesh(starMesh, textures.metalTex, 1.0f, 0.95f, 0.42f, 0.72f, shadowPass)
     }
 
     private fun drawExplorerCharacter(shadowPass: Boolean, outlinePass: Boolean) {
@@ -1075,6 +1075,25 @@ class AdventureRenderer(
             GLES20.glUniformMatrix4fv(unlitShader.uMvpMatrix, 1, false, mvpMatrix, 0)
             GLES20.glUniform4f(unlitShader.uColor, p.r, p.g, p.b, alpha * 0.92f)
             smoothSphereMesh.draw(unlitShader.aPosition)
+        }
+
+        // Ambient Magical Sun-Motes / Fireflies drifting near islands
+        if (!world.lowGraphics) {
+            for (idx in LevelOneData.bigStars.indices) {
+                val st = LevelOneData.bigStars[idx]
+                for (m in 0 until 4) {
+                    val phase = world.worldTime * 1.4f + idx * 1.7f + m * 1.57f
+                    val mx = st.x + cos(phase) * 2.1f
+                    val my = st.y + 0.6f + sin(phase * 1.6f) * 0.55f
+                    val mz = st.z + sin(phase * 0.9f) * 2.1f
+                    val pulseAlpha = (0.35f + 0.35f * sin(phase * 2.4f)).coerceIn(0.1f, 0.75f)
+                    Math3D.setTransform(modelMatrix, mx, my, mz, sx = 0.14f, sy = 0.14f, sz = 0.14f)
+                    Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+                    GLES20.glUniformMatrix4fv(unlitShader.uMvpMatrix, 1, false, mvpMatrix, 0)
+                    GLES20.glUniform4f(unlitShader.uColor, 1.0f, 0.96f, 0.55f, pulseAlpha)
+                    smoothSphereMesh.draw(unlitShader.aPosition)
+                }
+            }
         }
 
         GLES20.glEnable(GLES20.GL_CULL_FACE)

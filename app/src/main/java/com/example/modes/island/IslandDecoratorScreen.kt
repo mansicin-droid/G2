@@ -47,6 +47,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -54,7 +55,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.audio.SoundEffect
 import com.example.data.GameSettings
@@ -262,12 +262,16 @@ fun IslandDecoratorScreen(
                                     val isSelected = selectedSlot == slotIdx
                                     Surface(
                                         shape = CircleShape,
-                                        color = if (isSelected) SunnyGold else Color.White.copy(alpha = 0.88f),
-                                        shadowElevation = 5.dp,
+                                        color = when {
+                                            isSelected -> SunnyGold.copy(alpha = 0.92f)
+                                            decor != null -> Color.White.copy(alpha = 0.92f)
+                                            else -> Color.White.copy(alpha = 0.72f)
+                                        },
+                                        shadowElevation = if (decor != null || isSelected) 7.dp else 2.dp,
                                         modifier = Modifier
-                                            .size(68.dp)
+                                            .size(70.dp)
                                             .border(
-                                                width = if (isSelected) 3.dp else 1.5.dp,
+                                                width = if (isSelected) 3.dp else 2.dp,
                                                 color = if (isSelected) CosmicNavy else Color.White,
                                                 shape = CircleShape
                                             )
@@ -277,10 +281,15 @@ fun IslandDecoratorScreen(
                                                 onPlaySound(SoundEffect.BUTTON)
                                             }
                                     ) {
-                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                            Text(
-                                                text = decor?.emoji ?: "➕",
-                                                fontSize = 30.sp
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(6.dp)
+                                        ) {
+                                            IslandDecorVectorIcon(
+                                                decor = decor,
+                                                modifier = Modifier.fillMaxSize()
                                             )
                                         }
                                     }
@@ -389,7 +398,18 @@ fun IslandDecoratorScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Text(item.emoji, fontSize = 26.sp)
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = item.accent.copy(alpha = 0.16f),
+                                            modifier = Modifier.size(44.dp)
+                                        ) {
+                                            IslandDecorVectorIcon(
+                                                decor = item,
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .padding(4.dp)
+                                            )
+                                        }
                                         Column {
                                             Text(item.displayName, style = MaterialTheme.typography.titleMedium, color = CosmicNavy)
                                             Text(
@@ -415,5 +435,313 @@ fun IslandDecoratorScreen(
             }
         }
     }
+    }
+}
+
+@Composable
+private fun IslandDecorVectorIcon(
+    decor: IslandDecorType?,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val cx = w * 0.5f
+        val cy = h * 0.5f
+        val ink = Color(0xFF152447)
+        val strokeW = (w * 0.055f).coerceIn(1.8f, 3.8f)
+
+        if (decor == null) {
+            drawCircle(
+                color = SkyHorizon.copy(alpha = 0.55f),
+                radius = w * 0.38f,
+                center = Offset(cx, cy),
+                style = Stroke(
+                    width = strokeW,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(w * 0.14f, w * 0.10f))
+                )
+            )
+            drawLine(
+                color = CosmicNavy.copy(alpha = 0.72f),
+                start = Offset(cx - w * 0.18f, cy),
+                end = Offset(cx + w * 0.18f, cy),
+                strokeWidth = strokeW * 1.15f,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = CosmicNavy.copy(alpha = 0.72f),
+                start = Offset(cx, cy - h * 0.18f),
+                end = Offset(cx, cy + h * 0.18f),
+                strokeWidth = strokeW * 1.15f,
+                cap = StrokeCap.Round
+            )
+            return@Canvas
+        }
+
+        // Ground contact shadow beneath every placed prop
+        drawOval(
+            color = Color(0x330E1D3D),
+            topLeft = Offset(w * 0.18f, h * 0.80f),
+            size = Size(w * 0.64f, h * 0.14f)
+        )
+
+        when (decor) {
+            IslandDecorType.TREE_PINE -> {
+                // Trunk
+                drawRoundRect(
+                    color = Color(0xFF8C5633),
+                    topLeft = Offset(cx - w * 0.10f, h * 0.66f),
+                    size = Size(w * 0.20f, h * 0.20f),
+                    cornerRadius = CornerRadius(4f, 4f)
+                )
+                drawRoundRect(
+                    color = ink,
+                    topLeft = Offset(cx - w * 0.10f, h * 0.66f),
+                    size = Size(w * 0.20f, h * 0.20f),
+                    cornerRadius = CornerRadius(4f, 4f),
+                    style = Stroke(width = strokeW * 0.8f)
+                )
+                // Two shaded pine tiers
+                val lower = Path().apply {
+                    moveTo(cx, h * 0.30f)
+                    lineTo(w * 0.84f, h * 0.70f)
+                    lineTo(w * 0.16f, h * 0.70f)
+                    close()
+                }
+                drawPath(lower, brush = Brush.verticalGradient(listOf(Color(0xFF33C765), Color(0xFF1A8E44))))
+                drawPath(lower, color = ink, style = Stroke(width = strokeW, join = StrokeJoin.Round))
+
+                val upper = Path().apply {
+                    moveTo(cx, h * 0.12f)
+                    lineTo(w * 0.74f, h * 0.46f)
+                    lineTo(w * 0.26f, h * 0.46f)
+                    close()
+                }
+                drawPath(upper, brush = Brush.verticalGradient(listOf(Color(0xFF5AE682), Color(0xFF28AD56))))
+                drawPath(upper, color = ink, style = Stroke(width = strokeW, join = StrokeJoin.Round))
+
+                // Golden star ornament at tip
+                drawCircle(SunnyGold, radius = w * 0.085f, center = Offset(cx, h * 0.13f))
+                drawCircle(ink, radius = w * 0.085f, center = Offset(cx, h * 0.13f), style = Stroke(width = strokeW * 0.7f))
+            }
+
+            IslandDecorType.FLOWER_RING -> {
+                // Leaf base
+                drawOval(
+                    color = Color(0xFF2BB559),
+                    topLeft = Offset(w * 0.14f, h * 0.56f),
+                    size = Size(w * 0.72f, h * 0.26f)
+                )
+                drawOval(
+                    color = ink,
+                    topLeft = Offset(w * 0.14f, h * 0.56f),
+                    size = Size(w * 0.72f, h * 0.26f),
+                    style = Stroke(width = strokeW * 0.85f)
+                )
+                val blossoms = listOf(
+                    Triple(0.32f, 0.44f, Color(0xFFFF6BA9)),
+                    Triple(0.68f, 0.46f, Color(0xFF63D0FF)),
+                    Triple(0.50f, 0.34f, Color(0xFFFF7D5E))
+                )
+                for ((bx, by, pCol) in blossoms) {
+                    val centerPt = Offset(w * bx, h * by)
+                    val pR = w * 0.105f
+                    for (k in 0 until 5) {
+                        val a = k * (2f * Math.PI.toFloat() / 5f)
+                        drawCircle(
+                            color = pCol,
+                            radius = pR * 0.75f,
+                            center = Offset(
+                                centerPt.x + kotlin.math.cos(a) * pR,
+                                centerPt.y + kotlin.math.sin(a) * pR
+                            )
+                        )
+                    }
+                    drawCircle(SunnyGold, radius = pR * 0.65f, center = centerPt)
+                    drawCircle(ink, radius = pR * 0.65f, center = centerPt, style = Stroke(width = strokeW * 0.65f))
+                }
+            }
+
+            IslandDecorType.TRAMPOLINE -> {
+                // Bouncy golden spring stem
+                drawRoundRect(
+                    color = SunnyGold,
+                    topLeft = Offset(cx - w * 0.12f, h * 0.52f),
+                    size = Size(w * 0.24f, h * 0.32f),
+                    cornerRadius = CornerRadius(6f, 6f)
+                )
+                drawRoundRect(
+                    color = ink,
+                    topLeft = Offset(cx - w * 0.12f, h * 0.52f),
+                    size = Size(w * 0.24f, h * 0.32f),
+                    cornerRadius = CornerRadius(6f, 6f),
+                    style = Stroke(width = strokeW * 0.85f)
+                )
+                // Red & cream spotted mushroom trampoline cap
+                drawArc(
+                    brush = Brush.verticalGradient(listOf(Color(0xFFFF7262), Color(0xFFE03A32))),
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = true,
+                    topLeft = Offset(w * 0.12f, h * 0.20f),
+                    size = Size(w * 0.76f, h * 0.68f)
+                )
+                drawArc(
+                    color = ink,
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = true,
+                    topLeft = Offset(w * 0.12f, h * 0.20f),
+                    size = Size(w * 0.76f, h * 0.68f),
+                    style = Stroke(width = strokeW)
+                )
+                drawCircle(Color(0xFFFFF4DA), radius = w * 0.085f, center = Offset(w * 0.35f, h * 0.38f))
+                drawCircle(Color(0xFFFFF4DA), radius = w * 0.095f, center = Offset(w * 0.56f, h * 0.31f))
+                drawCircle(Color(0xFFFFF4DA), radius = w * 0.070f, center = Offset(w * 0.70f, h * 0.43f))
+            }
+
+            IslandDecorType.STAR_FOUNTAIN -> {
+                // Stone fountain basin
+                drawRoundRect(
+                    color = Color(0xFFD7E6F5),
+                    topLeft = Offset(w * 0.14f, h * 0.60f),
+                    size = Size(w * 0.72f, h * 0.24f),
+                    cornerRadius = CornerRadius(12f, 12f)
+                )
+                drawRoundRect(
+                    color = ink,
+                    topLeft = Offset(w * 0.14f, h * 0.60f),
+                    size = Size(w * 0.72f, h * 0.24f),
+                    cornerRadius = CornerRadius(12f, 12f),
+                    style = Stroke(width = strokeW * 0.85f)
+                )
+                // Central spire & sparkling cyan water jets
+                drawRoundRect(
+                    color = Color(0xFF9FB8D6),
+                    topLeft = Offset(cx - w * 0.08f, h * 0.32f),
+                    size = Size(w * 0.16f, h * 0.30f),
+                    cornerRadius = CornerRadius(6f, 6f)
+                )
+                drawArc(
+                    color = Color(0xFF42E2FF),
+                    startAngle = 195f,
+                    sweepAngle = 150f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.20f, h * 0.26f),
+                    size = Size(w * 0.60f, h * 0.54f),
+                    style = Stroke(width = strokeW * 1.15f, cap = StrokeCap.Round)
+                )
+                drawCircle(SunnyGold, radius = w * 0.11f, center = Offset(cx, h * 0.24f))
+                drawCircle(ink, radius = w * 0.11f, center = Offset(cx, h * 0.24f), style = Stroke(width = strokeW * 0.75f))
+            }
+
+            IslandDecorType.CLOUD_BENCH -> {
+                // Fluffy shaded cloud puffs
+                drawCircle(Color(0xFFEAF6FF), radius = w * 0.19f, center = Offset(w * 0.30f, h * 0.48f))
+                drawCircle(Color(0xFFEAF6FF), radius = w * 0.22f, center = Offset(w * 0.50f, h * 0.38f))
+                drawCircle(Color(0xFFEAF6FF), radius = w * 0.18f, center = Offset(w * 0.70f, h * 0.48f))
+                drawRoundRect(
+                    brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFCDE9FF))),
+                    topLeft = Offset(w * 0.14f, h * 0.48f),
+                    size = Size(w * 0.72f, h * 0.30f),
+                    cornerRadius = CornerRadius(18f, 18f)
+                )
+                drawRoundRect(
+                    color = ink,
+                    topLeft = Offset(w * 0.14f, h * 0.48f),
+                    size = Size(w * 0.72f, h * 0.30f),
+                    cornerRadius = CornerRadius(18f, 18f),
+                    style = Stroke(width = strokeW * 0.85f)
+                )
+                // Gold sky-cushion seat
+                drawRoundRect(
+                    color = SunnyGold,
+                    topLeft = Offset(w * 0.24f, h * 0.56f),
+                    size = Size(w * 0.52f, h * 0.12f),
+                    cornerRadius = CornerRadius(8f, 8f)
+                )
+            }
+
+            IslandDecorType.GLOW_LANTERN -> {
+                // Warm golden halo
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xAAFFE46B), Color.Transparent),
+                        center = Offset(cx, cy),
+                        radius = w * 0.46f
+                    ),
+                    radius = w * 0.46f,
+                    center = Offset(cx, cy)
+                )
+                // Hanging string
+                drawLine(ink, Offset(cx, h * 0.12f), Offset(cx, h * 0.24f), strokeWidth = strokeW * 0.8f)
+                // Lantern body
+                drawRoundRect(
+                    brush = Brush.verticalGradient(listOf(Color(0xFFFFD84D), Color(0xFFFF6E42))),
+                    topLeft = Offset(w * 0.26f, h * 0.24f),
+                    size = Size(w * 0.48f, h * 0.52f),
+                    cornerRadius = CornerRadius(18f, 18f)
+                )
+                drawRoundRect(
+                    color = ink,
+                    topLeft = Offset(w * 0.26f, h * 0.24f),
+                    size = Size(w * 0.48f, h * 0.52f),
+                    cornerRadius = CornerRadius(18f, 18f),
+                    style = Stroke(width = strokeW * 0.9f)
+                )
+                // Top & bottom gold caps
+                drawRoundRect(SunnyGold, Offset(w * 0.34f, h * 0.20f), Size(w * 0.32f, h * 0.08f), CornerRadius(4f, 4f))
+                drawRoundRect(SunnyGold, Offset(w * 0.34f, h * 0.72f), Size(w * 0.32f, h * 0.08f), CornerRadius(4f, 4f))
+            }
+
+            IslandDecorType.ROCKET_MODEL -> {
+                // Exhaust flame
+                val flame = Path().apply {
+                    moveTo(cx - w * 0.10f, h * 0.72f)
+                    lineTo(cx, h * 0.90f)
+                    lineTo(cx + w * 0.10f, h * 0.72f)
+                    close()
+                }
+                drawPath(flame, color = Color(0xFFFF8C2B))
+                // Twin fins
+                val leftFin = Path().apply {
+                    moveTo(w * 0.30f, h * 0.54f)
+                    lineTo(w * 0.16f, h * 0.74f)
+                    lineTo(w * 0.34f, h * 0.70f)
+                    close()
+                }
+                val rightFin = Path().apply {
+                    moveTo(w * 0.70f, h * 0.54f)
+                    lineTo(w * 0.84f, h * 0.74f)
+                    lineTo(w * 0.66f, h * 0.70f)
+                    close()
+                }
+                drawPath(leftFin, color = Color(0xFFFF5959))
+                drawPath(rightFin, color = Color(0xFFFF5959))
+                drawPath(leftFin, color = ink, style = Stroke(width = strokeW * 0.75f, join = StrokeJoin.Round))
+                drawPath(rightFin, color = ink, style = Stroke(width = strokeW * 0.75f, join = StrokeJoin.Round))
+                // Fuselage
+                val body = Path().apply {
+                    moveTo(cx, h * 0.12f)
+                    lineTo(w * 0.68f, h * 0.38f)
+                    lineTo(w * 0.64f, h * 0.74f)
+                    lineTo(w * 0.36f, h * 0.74f)
+                    lineTo(w * 0.32f, h * 0.38f)
+                    close()
+                }
+                drawPath(body, brush = Brush.horizontalGradient(listOf(Color.White, Color(0xFFD6E6FA))))
+                drawPath(body, color = ink, style = Stroke(width = strokeW, join = StrokeJoin.Round))
+                // Red nose cone & cyan porthole
+                val nose = Path().apply {
+                    moveTo(cx, h * 0.12f)
+                    lineTo(w * 0.61f, h * 0.30f)
+                    lineTo(w * 0.39f, h * 0.30f)
+                    close()
+                }
+                drawPath(nose, color = Color(0xFFFF5959))
+                drawCircle(Color(0xFF39D7FF), radius = w * 0.10f, center = Offset(cx, h * 0.48f))
+                drawCircle(ink, radius = w * 0.10f, center = Offset(cx, h * 0.48f), style = Stroke(width = strokeW * 0.7f))
+            }
+        }
     }
 }

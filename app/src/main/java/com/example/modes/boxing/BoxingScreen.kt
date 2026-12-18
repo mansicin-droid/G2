@@ -106,6 +106,14 @@ private data class ShockRing(
     var color: Color
 )
 
+private data class ImpactStar(
+    var x: Float,
+    var y: Float,
+    var life: Float,
+    var maxLife: Float,
+    var color: Color
+)
+
 @Composable
 fun BoxingScreen(
     settings: GameSettings,
@@ -129,6 +137,8 @@ fun BoxingScreen(
     var playerPunchReach by remember { mutableFloatStateOf(0f) }
     var botPunchReach by remember { mutableFloatStateOf(0f) }
     var screenShake by remember { mutableFloatStateOf(0f) }
+    var hitFlashBot by remember { mutableFloatStateOf(0f) }
+    var hitFlashPlayer by remember { mutableFloatStateOf(0f) }
     var animTime by remember { mutableFloatStateOf(0f) }
     var finished by remember { mutableStateOf(false) }
     var earnedStars by remember { mutableIntStateOf(0) }
@@ -136,6 +146,7 @@ fun BoxingScreen(
 
     val sparks = remember { mutableStateListOf<BoxSpark>() }
     val rings = remember { mutableStateListOf<ShockRing>() }
+    val impactStars = remember { mutableStateListOf<ImpactStar>() }
 
     val animPlayerPunch by animateFloatAsState(
         targetValue = playerPunchReach,
@@ -151,6 +162,8 @@ fun BoxingScreen(
     fun spawnBurst(normX: Float, normY: Float, color: Color, count: Int, shake: Float) {
         screenShake = maxOf(screenShake, shake)
         rings.add(ShockRing(normX, normY, 0.36f, 0.36f, 0.24f, color))
+        impactStars.add(ImpactStar(normX, normY, 0.28f, 0.28f, color))
+        if (normX > 0.5f) hitFlashBot = 1f else hitFlashPlayer = 1f
         val rng = Random(System.nanoTime())
         repeat(count) { i ->
             val angle = (i.toFloat() / count) * (2f * PI.toFloat()) + rng.nextFloat() * 0.4f
@@ -182,8 +195,11 @@ fun BoxingScreen(
         playerPunchReach = 0f
         botPunchReach = 0f
         screenShake = 0f
+        hitFlashBot = 0f
+        hitFlashPlayer = 0f
         sparks.clear()
         rings.clear()
+        impactStars.clear()
         finished = false
         earnedStars = 0
         popText = "${settings.character.displayName} vs ${newRival.displayName}!"
@@ -293,6 +309,8 @@ fun BoxingScreen(
             lastNs = nowNs
             animTime += dt
             screenShake = (screenShake - 48f * dt).coerceAtLeast(0f)
+            hitFlashBot = (hitFlashBot - 6.5f * dt).coerceAtLeast(0f)
+            hitFlashPlayer = (hitFlashPlayer - 6.5f * dt).coerceAtLeast(0f)
 
             val itS = sparks.listIterator()
             while (itS.hasNext()) {
@@ -311,6 +329,12 @@ fun BoxingScreen(
                 val r = itR.next()
                 r.life -= dt
                 if (r.life <= 0f) itR.remove()
+            }
+            val itStar = impactStars.listIterator()
+            while (itStar.hasNext()) {
+                val st = itStar.next()
+                st.life -= dt
+                if (st.life <= 0f) itStar.remove()
             }
         }
     }
@@ -521,10 +545,42 @@ fun BoxingScreen(
                     val shakeY = if (screenShake > 0.2f) cos(animTime * 57f) * screenShake * 0.7f else 0f
                     val ink = Color(0xFF121D3D)
 
-                    // Overhead Arena Spotlight Cones
+                    // Sweeping Overhead Arena Spotlight Beams
+                    for ((beamX, phaseOffset, tint) in listOf(
+                        Triple(0.24f, 0f, Color(0x367AE3FF)),
+                        Triple(0.76f, 2.1f, Color(0x36FFE382))
+                    )) {
+                        val sway = sin(animTime * 1.4f + phaseOffset) * (w * 0.14f)
+                        val beamPath = Path().apply {
+                            moveTo(w * beamX, 0f)
+                            lineTo(w * 0.5f + sway - w * 0.18f, h * 0.72f)
+                            lineTo(w * 0.5f + sway + w * 0.18f, h * 0.72f)
+                            close()
+                        }
+                        drawPath(
+                            path = beamPath,
+                            brush = Brush.verticalGradient(listOf(tint, Color.Transparent))
+                        )
+                    }
+
+                    // Animated Stadium Crowd Silhouettes cheering behind ring
+                    val crowdCount = 22
+                    for (c in 0 until crowdCount) {
+                        val cx = w * (0.04f + c * 0.92f / (crowdCount - 1))
+                        val hop = kotlin.math.abs(sin(animTime * 4.5f + c * 0.9f)) * (h * 0.025f)
+                        val cy = h * 0.53f - hop
+                        drawCircle(Color(0xBB101B3C), radius = h * 0.032f, center = Offset(cx, cy))
+                        drawRoundRect(
+                            color = if (c % 3 == 0) Color(0xAA264588) else Color(0xBB15234E),
+                            topLeft = Offset(cx - h * 0.036f, cy + h * 0.02f),
+                            size = Size(h * 0.072f, h * 0.07f),
+                            cornerRadius = CornerRadius(10f, 10f)
+                        )
+                    }
+
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0x66FFF4B8), Color(0x227BD4FF), Color.Transparent),
+                            colors = listOf(Color(0x55FFF4B8), Color(0x227BD4FF), Color.Transparent),
                             center = Offset(w * 0.5f, h * 0.42f),
                             radius = h * 0.72f
                         ),
@@ -796,6 +852,17 @@ fun BoxingScreen(
                         }
                     }
 
+                    // Expressive smile / determined grin
+                    drawArc(
+                        color = ink,
+                        startAngle = 15f,
+                        sweepAngle = 140f,
+                        useCenter = false,
+                        topLeft = Offset(px + h * 0.01f, py - h * 0.11f),
+                        size = Size(h * 0.07f, h * 0.045f),
+                        style = Stroke(width = 3.8f, cap = StrokeCap.Round)
+                    )
+
                     // Guard shield dome
                     if (playerGuarding) {
                         drawCircle(
@@ -815,9 +882,26 @@ fun BoxingScreen(
                         )
                     }
 
-                    // Front Oversized Foam Boxing Glove + Motion Trail
+                    // Hit-flash white overlay on player when struck
+                    if (hitFlashPlayer > 0.05f) {
+                        drawCircle(
+                            color = Color.White.copy(alpha = hitFlashPlayer * 0.55f),
+                            radius = h * 0.18f,
+                            center = Offset(px, py)
+                        )
+                    }
+
+                    // Articulated Flexing Arm + Front Oversized Foam Boxing Glove
                     val gloveX = px + h * 0.21f + animPlayerPunch * (h * 0.23f)
                     val gloveY = if (playerGuarding) py - h * 0.06f else py + h * 0.02f
+                    drawCartoonArm(
+                        shoulder = Offset(px + h * 0.04f, py + h * 0.02f),
+                        glove = Offset(gloveX, gloveY),
+                        sleeveColor = settings.outfit.primaryColor,
+                        skinColor = Color(0xFFFFC79E),
+                        thickness = h * 0.058f,
+                        ink = ink
+                    )
                     if (animPlayerPunch > 0.18f) {
                         for (t in 1..3) {
                             drawLine(
@@ -971,9 +1055,26 @@ fun BoxingScreen(
                         }
                     }
 
-                    // Rival Soft Foam Glove
+                    // Rival Hit-Flash White Overlay
+                    if (hitFlashBot > 0.05f) {
+                        drawCircle(
+                            color = Color.White.copy(alpha = hitFlashBot * 0.58f),
+                            radius = h * 0.18f,
+                            center = Offset(bx, by)
+                        )
+                    }
+
+                    // Articulated Robot Arm + Soft Foam Glove
                     val bGloveX = bx - h * 0.21f - animBotPunch * (h * 0.23f)
                     val bGloveY = if (botWindup) by - h * 0.09f else by + h * 0.02f
+                    drawCartoonArm(
+                        shoulder = Offset(bx - h * 0.04f, by + h * 0.02f),
+                        glove = Offset(bGloveX, bGloveY),
+                        sleeveColor = rivalCoreColor,
+                        skinColor = Color(0xFF9FB4D6),
+                        thickness = h * 0.055f,
+                        ink = ink
+                    )
                     if (animBotPunch > 0.18f) {
                         for (t in 1..3) {
                             drawLine(
@@ -992,6 +1093,26 @@ fun BoxingScreen(
                         ink = ink,
                         cuffRight = true
                     )
+
+                    // Comic Starburst Impact Popups
+                    impactStars.forEach { st ->
+                        val frac = (st.life / st.maxLife).coerceIn(0f, 1f)
+                        val starR = h * (0.11f + (1f - frac) * 0.08f)
+                        val cx = st.x * w
+                        val cy = st.y * h
+                        val starPath = Path()
+                        val spikes = 10
+                        for (p in 0 until spikes * 2) {
+                            val ang = p * PI.toFloat() / spikes + animTime * 4f
+                            val rad = if (p % 2 == 0) starR else starR * 0.50f
+                            val sx = cx + cos(ang) * rad
+                            val sy = cy + sin(ang) * rad
+                            if (p == 0) starPath.moveTo(sx, sy) else starPath.lineTo(sx, sy)
+                        }
+                        starPath.close()
+                        drawPath(starPath, color = st.color.copy(alpha = frac * 0.88f))
+                        drawPath(starPath, color = Color.White.copy(alpha = frac), style = Stroke(width = 3.5f))
+                    }
 
                     // Expanding Impact Shockwave Rings
                     rings.forEach { ring ->
@@ -1183,5 +1304,32 @@ private fun DrawScope.drawCartoonGlove(
         color = Color.White.copy(alpha = 0.72f),
         radius = radius * 0.28f,
         center = Offset(center.x - radius * 0.28f, center.y - radius * 0.30f)
+    )
+}
+
+private fun DrawScope.drawCartoonArm(
+    shoulder: Offset,
+    glove: Offset,
+    sleeveColor: Color,
+    skinColor: Color,
+    thickness: Float,
+    ink: Color
+) {
+    val mid = Offset(
+        (shoulder.x + glove.x) * 0.5f,
+        maxOf(shoulder.y, glove.y) + thickness * 0.65f
+    )
+    val armPath = Path().apply {
+        moveTo(shoulder.x, shoulder.y)
+        quadraticTo(mid.x, mid.y, glove.x, glove.y)
+    }
+    drawPath(armPath, color = ink, style = Stroke(width = thickness + 8f, cap = StrokeCap.Round))
+    drawPath(armPath, color = skinColor, style = Stroke(width = thickness, cap = StrokeCap.Round))
+    drawLine(
+        color = sleeveColor,
+        start = shoulder,
+        end = Offset((shoulder.x + mid.x) * 0.52f, (shoulder.y + mid.y) * 0.52f),
+        strokeWidth = thickness * 1.1f,
+        cap = StrokeCap.Round
     )
 }

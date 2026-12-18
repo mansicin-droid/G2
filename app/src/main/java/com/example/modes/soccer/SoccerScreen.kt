@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,6 +53,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -63,15 +65,29 @@ import com.example.ui.theme.CosmicNavy
 import com.example.ui.theme.EmeraldGrass
 import com.example.ui.theme.SkyHorizon
 import com.example.ui.theme.SunnyGold
+import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
+import kotlin.random.Random
 
 private class SoccerEntity(
     var x: Float,
     var y: Float,
     var vx: Float = 0f,
-    var vy: Float = 0f
+    var vy: Float = 0f,
+    var facingDeg: Float = 0f
+)
+
+private data class GoalConfetti(
+    var x: Float,
+    var y: Float,
+    var vx: Float,
+    var vy: Float,
+    var life: Float,
+    var size: Float,
+    var color: Color
 )
 
 @Composable
@@ -102,13 +118,37 @@ fun SoccerScreen(
     var earnedStars by remember { mutableIntStateOf(0) }
     var matchNonce by remember { mutableIntStateOf(0) }
     var tickCounter by remember { mutableIntStateOf(0) }
+    var animTime by remember { mutableFloatStateOf(0f) }
+    val ballTrail = remember { mutableStateListOf<Offset>() }
+    val confetti = remember { mutableStateListOf<GoalConfetti>() }
+
+    fun spawnGoalConfetti(gx: Float, gy: Float, accent: Color) {
+        val rng = Random(System.nanoTime())
+        val palette = listOf(SunnyGold, SkyHorizon, CoralAction, EmeraldGrass, Color.White, accent)
+        repeat(32) { i ->
+            val ang = rng.nextFloat() * (2f * PI.toFloat())
+            val spd = 0.18f + rng.nextFloat() * 0.45f
+            confetti.add(
+                GoalConfetti(
+                    x = gx,
+                    y = gy,
+                    vx = cos(ang) * spd,
+                    vy = sin(ang) * spd,
+                    life = 1.25f + rng.nextFloat() * 0.4f,
+                    size = 7f + rng.nextFloat() * 8f,
+                    color = palette[i % palette.size]
+                )
+            )
+        }
+    }
 
     fun resetPositions() {
-        player.x = 0.28f; player.y = 0.50f; player.vx = 0f; player.vy = 0f
-        allyBot.x = 0.20f; allyBot.y = 0.30f
-        oppBot1.x = 0.72f; oppBot1.y = 0.34f
-        oppBot2.x = 0.76f; oppBot2.y = 0.66f
+        player.x = 0.28f; player.y = 0.50f; player.vx = 0f; player.vy = 0f; player.facingDeg = 0f
+        allyBot.x = 0.20f; allyBot.y = 0.30f; allyBot.vx = 0f; allyBot.vy = 0f; allyBot.facingDeg = 0f
+        oppBot1.x = 0.72f; oppBot1.y = 0.34f; oppBot1.vx = 0f; oppBot1.vy = 0f; oppBot1.facingDeg = 180f
+        oppBot2.x = 0.76f; oppBot2.y = 0.66f; oppBot2.vx = 0f; oppBot2.vy = 0f; oppBot2.facingDeg = 180f
         ball.x = 0.50f; ball.y = 0.50f; ball.vx = 0f; ball.vy = 0f
+        ballTrail.clear()
     }
 
     fun restartMatch() {
@@ -118,6 +158,7 @@ fun SoccerScreen(
         goalBanner = null
         finished = false
         earnedStars = 0
+        confetti.clear()
         resetPositions()
         matchNonce++
     }
@@ -146,6 +187,22 @@ fun SoccerScreen(
             val nowNs = withFrameNanos { it }
             val dt = ((nowNs - lastNs) / 1_000_000_000f).coerceIn(0.001f, 0.04f)
             lastNs = nowNs
+            animTime += dt
+
+            // Update goal confetti
+            val itConf = confetti.listIterator()
+            while (itConf.hasNext()) {
+                val c = itConf.next()
+                c.life -= dt
+                if (c.life <= 0f) {
+                    itConf.remove()
+                } else {
+                    c.x += c.vx * dt
+                    c.y += c.vy * dt
+                    c.vx *= (1f - 1.5f * dt).coerceAtLeast(0f)
+                    c.vy *= (1f - 1.5f * dt).coerceAtLeast(0f)
+                }
+            }
 
             if (goalFreeze > 0f) {
                 goalFreeze -= dt
@@ -174,8 +231,13 @@ fun SoccerScreen(
 
                 // Player movement (note VirtualJoystick y > 0 is up, Canvas y decreases upward)
                 val pSpeed = if (sprintActive) 0.44f else 0.30f
-                player.x = (player.x + joyX * pSpeed * dt).coerceIn(0.07f, 0.93f)
-                player.y = (player.y - joyY * pSpeed * dt).coerceIn(0.10f, 0.90f)
+                player.vx = joyX * pSpeed
+                player.vy = -joyY * pSpeed
+                player.x = (player.x + player.vx * dt).coerceIn(0.07f, 0.93f)
+                player.y = (player.y + player.vy * dt).coerceIn(0.10f, 0.90f)
+                if (hypot(player.vx, player.vy) > 0.02f) {
+                    player.facingDeg = (atan2(player.vy, player.vx) * 180f / PI.toFloat())
+                }
 
                 // Ally Bot AI ("🤖 Takım Botu") chases ball & aims right goal
                 runBot(allyBot, ball, targetGoalX = 0.96f, speed = 0.21f, dt = dt)
@@ -183,8 +245,13 @@ fun SoccerScreen(
                 runBot(oppBot1, ball, targetGoalX = 0.04f, speed = 0.19f, dt = dt)
                 // Opponent keeper/defender
                 val guardY = ball.y.coerceIn(0.28f, 0.72f)
-                oppBot2.x += ((0.85f - oppBot2.x) * 2f) * dt
-                oppBot2.y += ((guardY - oppBot2.y) * 2.2f) * dt
+                val kVx = (0.85f - oppBot2.x) * 2f
+                val kVy = (guardY - oppBot2.y) * 2.2f
+                oppBot2.vx = kVx
+                oppBot2.vy = kVy
+                oppBot2.x += kVx * dt
+                oppBot2.y += kVy * dt
+                oppBot2.facingDeg = 180f
 
                 // Dribble & collision between all players and ball
                 for ((idx, ent) in listOf(player, allyBot, oppBot1, oppBot2).withIndex()) {
@@ -209,6 +276,14 @@ fun SoccerScreen(
                 ball.vx *= (1f - 1.4f * dt).coerceAtLeast(0f)
                 ball.vy *= (1f - 1.4f * dt).coerceAtLeast(0f)
 
+                val ballSpeed = hypot(ball.vx, ball.vy)
+                if (ballSpeed > 0.14f) {
+                    ballTrail.add(Offset(ball.x, ball.y))
+                    if (ballTrail.size > 10) ballTrail.removeAt(0)
+                } else if (ballTrail.isNotEmpty()) {
+                    ballTrail.removeAt(0)
+                }
+
                 // Top/bottom bounce
                 if (ball.y < 0.08f) { ball.y = 0.08f; ball.vy = -ball.vy * 0.8f }
                 if (ball.y > 0.92f) { ball.y = 0.92f; ball.vy = -ball.vy * 0.8f }
@@ -219,12 +294,14 @@ fun SoccerScreen(
                     blueScore++
                     goalBanner = "GOOOOL! Mavi Takım!"
                     goalFreeze = 1.4f
+                    spawnGoalConfetti(0.92f, ball.y, SkyHorizon)
                     onPlaySound(SoundEffect.GOAL)
                     onHapticBounce()
                 } else if (ball.x < 0.06f && inGoalY) {
                     redScore++
                     goalBanner = "🤖 Yıldız Botu Gol Attı!"
                     goalFreeze = 1.4f
+                    spawnGoalConfetti(0.08f, ball.y, CoralAction)
                     onPlaySound(SoundEffect.PUNCH_FOAM)
                 } else {
                     if (ball.x < 0.06f) { ball.x = 0.06f; ball.vx = -ball.vx * 0.8f }
@@ -249,14 +326,58 @@ fun SoccerScreen(
             val h = size.height
             val ink = Color(0xFF121D3D)
 
-            // Outer Stadium Track Border + Mowed Pitch Stripes
-            drawRect(color = Color(0xFF176632), topLeft = Offset.Zero, size = Size(w, h))
+            // Outer Stadium Track & Bleacher Surround
+            drawRect(color = Color(0xFF0E1B38), topLeft = Offset.Zero, size = Size(w, h))
 
             val marginX = w * 0.06f
-            val marginY = h * 0.08f
+            val marginY = h * 0.085f
             val fieldW = w - marginX * 2f
             val fieldH = h - marginY * 2f
 
+            // Top & Bottom Animated Stadium Crowd Bleachers
+            val crowdPalette = listOf(SkyHorizon, SunnyGold, CoralAction, Color.White, EmeraldGrass)
+            val cheerBoost = if (goalBanner != null) 2.5f else 1f
+            for (rowBand in listOf(0.025f, 0.055f, 0.945f, 0.975f)) {
+                drawRect(
+                    color = Color(0xFF16274E),
+                    topLeft = Offset(0f, h * (rowBand - 0.015f)),
+                    size = Size(w, h * 0.03f)
+                )
+                val cols = 30
+                for (c in 0 until cols) {
+                    val cx = w * (0.04f + 0.92f * c / (cols - 1))
+                    val bounce = sin(animTime * (4.5f * cheerBoost) + c * 1.1f + rowBand * 12f) * (h * 0.0045f * cheerBoost)
+                    drawCircle(
+                        color = crowdPalette[(c + (rowBand * 100).toInt()) % crowdPalette.size].copy(alpha = 0.82f),
+                        radius = h * 0.009f,
+                        center = Offset(cx, h * rowBand + bounce)
+                    )
+                }
+            }
+
+            // Perimeter Advertising / Sponsor Boards around pitch
+            drawRoundRect(
+                color = Color(0xFF143D28),
+                topLeft = Offset(marginX - 10f, marginY - 10f),
+                size = Size(fieldW + 20f, fieldH + 20f),
+                cornerRadius = CornerRadius(14f, 14f)
+            )
+            for (i in 0 until 8) {
+                val segW = fieldW / 8f
+                val boardCol = if (i % 2 == 0) SkyHorizon else SunnyGold
+                drawRect(
+                    color = boardCol.copy(alpha = 0.82f),
+                    topLeft = Offset(marginX + i * segW + 4f, marginY - 9f),
+                    size = Size(segW - 8f, 7f)
+                )
+                drawRect(
+                    color = boardCol.copy(alpha = 0.82f),
+                    topLeft = Offset(marginX + i * segW + 4f, h - marginY + 2f),
+                    size = Size(segW - 8f, 7f)
+                )
+            }
+
+            // Mowed Pitch Stripes
             val stripeCount = 10
             val stripeW = fieldW / stripeCount
             for (i in 0 until stripeCount) {
@@ -267,10 +388,34 @@ fun SoccerScreen(
                 )
             }
 
+            // Corner Stadium Floodlight Cones
+            val cornerLights = listOf(
+                Offset(0f, 0f) to Offset(w * 0.34f, h * 0.38f),
+                Offset(w, 0f) to Offset(w * 0.66f, h * 0.38f),
+                Offset(0f, h) to Offset(w * 0.34f, h * 0.62f),
+                Offset(w, h) to Offset(w * 0.66f, h * 0.62f)
+            )
+            for ((origin, target) in cornerLights) {
+                val beam = Path().apply {
+                    moveTo(origin.x, origin.y)
+                    lineTo(target.x - w * 0.14f, target.y + h * 0.10f)
+                    lineTo(target.x + w * 0.14f, target.y - h * 0.10f)
+                    close()
+                }
+                drawPath(
+                    path = beam,
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x2EFFF7C2), Color.Transparent),
+                        center = origin,
+                        radius = w * 0.48f
+                    )
+                )
+            }
+
             // Stadium floodlight sheen over center pitch
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x33FFF8C9), Color.Transparent),
+                    colors = listOf(Color(0x30FFF8C9), Color.Transparent),
                     center = Offset(w * 0.5f, h * 0.5f),
                     radius = w * 0.45f
                 ),
@@ -343,7 +488,18 @@ fun SoccerScreen(
                 ink = ink
             )
 
-            // Players (Cel-Shaded Top-Down Cartoon Style)
+            // Ball Comet Trail
+            for (i in ballTrail.indices) {
+                val frac = (i + 1).toFloat() / ballTrail.size.coerceAtLeast(1)
+                val tp = ballTrail[i]
+                drawCircle(
+                    color = SunnyGold.copy(alpha = 0.28f * frac),
+                    radius = h * 0.032f * frac,
+                    center = Offset(tp.x * w, tp.y * h)
+                )
+            }
+
+            // Players (Cel-Shaded Pro Cartoon Style with Running Cleats & Facing)
             val pRadius = h * 0.054f
             drawSoccerPlayer(
                 center = Offset(player.x * w, player.y * h),
@@ -352,6 +508,9 @@ fun SoccerScreen(
                 haloColor = SunnyGold,
                 skinOrVisor = Color(0xFFFFD8B8),
                 isBot = false,
+                facingDeg = player.facingDeg,
+                moveSpeed = hypot(player.vx, player.vy),
+                animTime = animTime,
                 ink = ink
             )
             drawSoccerPlayer(
@@ -361,6 +520,9 @@ fun SoccerScreen(
                 haloColor = Color.White,
                 skinOrVisor = Color(0xFF3BF2FF),
                 isBot = true,
+                facingDeg = allyBot.facingDeg,
+                moveSpeed = hypot(allyBot.vx, allyBot.vy),
+                animTime = animTime,
                 ink = ink
             )
             drawSoccerPlayer(
@@ -370,6 +532,9 @@ fun SoccerScreen(
                 haloColor = Color.White,
                 skinOrVisor = Color(0xFFFFE066),
                 isBot = true,
+                facingDeg = oppBot1.facingDeg,
+                moveSpeed = hypot(oppBot1.vx, oppBot1.vy),
+                animTime = animTime,
                 ink = ink
             )
             drawSoccerPlayer(
@@ -379,15 +544,33 @@ fun SoccerScreen(
                 haloColor = Color.White,
                 skinOrVisor = Color(0xFFFFE066),
                 isBot = true,
+                facingDeg = oppBot2.facingDeg,
+                moveSpeed = hypot(oppBot2.vx, oppBot2.vy),
+                animTime = animTime,
                 ink = ink
             )
 
-            // Classic Pentagon-Paneled Soccer Ball
+            // Classic Pentagon-Paneled Spinning Soccer Ball
+            val ballSpinDeg = (ball.x + ball.y) * 900f + animTime * 45f
             drawSoccerBall(
                 center = Offset(ball.x * w, ball.y * h),
                 radius = h * 0.036f,
+                spinDeg = ballSpinDeg,
                 ink = ink
             )
+
+            // Goal Celebration Confetti Particles
+            for (c in confetti) {
+                val a = (c.life / 1.5f).coerceIn(0f, 1f)
+                rotate(degrees = animTime * 220f + c.x * 360f, pivot = Offset(c.x * w, c.y * h)) {
+                    drawRoundRect(
+                        color = c.color.copy(alpha = a),
+                        topLeft = Offset(c.x * w - c.size * 0.5f, c.y * h - c.size * 0.3f),
+                        size = Size(c.size, c.size * 0.6f),
+                        cornerRadius = CornerRadius(3f, 3f)
+                    )
+                }
+            }
         }
 
         // Top Scoreboard HUD
@@ -577,8 +760,13 @@ private fun runBot(
     val dx = tx - bot.x
     val dy = ty - bot.y
     val dist = hypot(dx, dy).coerceAtLeast(0.001f)
-    bot.x += (dx / dist) * speed * dt
-    bot.y += (dy / dist) * speed * dt
+    bot.vx = (dx / dist) * speed
+    bot.vy = (dy / dist) * speed
+    bot.x += bot.vx * dt
+    bot.y += bot.vy * dt
+    if (dist > 0.01f) {
+        bot.facingDeg = (atan2(bot.vy, bot.vx) * 180f / PI.toFloat())
+    }
 }
 
 private fun DrawScope.drawGoalNet(
@@ -627,32 +815,60 @@ private fun DrawScope.drawSoccerPlayer(
     haloColor: Color,
     skinOrVisor: Color,
     isBot: Boolean,
+    facingDeg: Float,
+    moveSpeed: Float,
+    animTime: Float,
     ink: Color
 ) {
+    val speedFactor = (moveSpeed * 3.5f).coerceIn(0f, 1.2f)
+    val stride = sin(animTime * 15f) * radius * 0.28f * speedFactor
+
     // Ground shadow
     drawOval(
-        color = Color(0x44081229),
-        topLeft = Offset(center.x - radius * 1.1f, center.y + radius * 0.45f),
-        size = Size(radius * 2.2f, radius * 0.78f)
+        color = Color(0x4D081229),
+        topLeft = Offset(center.x - radius * 1.15f, center.y + radius * 0.46f),
+        size = Size(radius * 2.3f, radius * 0.80f)
     )
-    // Active / team ring
+    // Active / team ring with facing pointer arrow
     drawCircle(
         color = haloColor.copy(alpha = 0.85f),
-        radius = radius * 1.24f,
+        radius = radius * 1.25f,
         center = center,
         style = Stroke(width = 5f)
     )
+    rotate(degrees = facingDeg, pivot = center) {
+        // Animated running cleats extending along movement direction
+        drawOval(
+            color = ink,
+            topLeft = Offset(center.x - radius * 0.24f + stride, center.y - radius * 1.05f),
+            size = Size(radius * 0.56f, radius * 0.34f)
+        )
+        drawOval(
+            color = ink,
+            topLeft = Offset(center.x - radius * 0.24f - stride, center.y + radius * 0.72f),
+            size = Size(radius * 0.56f, radius * 0.34f)
+        )
+        // Direction arrow on halo
+        val arrowPath = Path().apply {
+            moveTo(center.x + radius * 1.46f, center.y)
+            lineTo(center.x + radius * 1.18f, center.y - radius * 0.24f)
+            lineTo(center.x + radius * 1.18f, center.y + radius * 0.24f)
+            close()
+        }
+        drawPath(arrowPath, color = haloColor)
+    }
+
     // Shaded Jersey Body
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(Color.White.copy(alpha = 0.48f), jerseyColor),
+            colors = listOf(Color.White.copy(alpha = 0.50f), jerseyColor),
             center = Offset(center.x - radius * 0.25f, center.y - radius * 0.25f),
-            radius = radius * 1.3f
+            radius = radius * 1.35f
         ),
         radius = radius,
         center = center
     )
-    drawCircle(jerseyColor, radius = radius, center = center, alpha = 0.55f)
+    drawCircle(jerseyColor, radius = radius, center = center, alpha = 0.45f)
     drawCircle(ink, radius = radius, center = center, style = Stroke(width = 4.2f))
 
     // Center Head / Visor Cap
@@ -698,6 +914,7 @@ private fun DrawScope.drawSoccerPlayer(
 private fun DrawScope.drawSoccerBall(
     center: Offset,
     radius: Float,
+    spinDeg: Float,
     ink: Color
 ) {
     // Contact shadow
@@ -716,19 +933,21 @@ private fun DrawScope.drawSoccerBall(
         radius = radius,
         center = center
     )
-    // Center pentagon & radiating seams
-    val pentPath = Path()
-    for (i in 0 until 5) {
-        val a = -Math.PI / 2.0 + i * (2.0 * Math.PI / 5.0)
-        val px = center.x + cos(a).toFloat() * radius * 0.42f
-        val py = center.y + sin(a).toFloat() * radius * 0.42f
-        if (i == 0) pentPath.moveTo(px, py) else pentPath.lineTo(px, py)
-        val ex = center.x + cos(a).toFloat() * radius * 0.94f
-        val ey = center.y + sin(a).toFloat() * radius * 0.94f
-        drawLine(ink, Offset(px, py), Offset(ex, ey), strokeWidth = 2.6f, cap = StrokeCap.Round)
+    // Center pentagon & radiating seams rotated with ball spin
+    rotate(degrees = spinDeg, pivot = center) {
+        val pentPath = Path()
+        for (i in 0 until 5) {
+            val a = -Math.PI / 2.0 + i * (2.0 * Math.PI / 5.0)
+            val px = center.x + cos(a).toFloat() * radius * 0.42f
+            val py = center.y + sin(a).toFloat() * radius * 0.42f
+            if (i == 0) pentPath.moveTo(px, py) else pentPath.lineTo(px, py)
+            val ex = center.x + cos(a).toFloat() * radius * 0.94f
+            val ey = center.y + sin(a).toFloat() * radius * 0.94f
+            drawLine(ink, Offset(px, py), Offset(ex, ey), strokeWidth = 2.6f, cap = StrokeCap.Round)
+        }
+        pentPath.close()
+        drawPath(pentPath, color = ink)
     }
-    pentPath.close()
-    drawPath(pentPath, color = ink)
     drawCircle(ink, radius = radius, center = center, style = Stroke(width = 3.5f))
     drawCircle(Color.White.copy(alpha = 0.85f), radius = radius * 0.20f, center = Offset(center.x - radius * 0.36f, center.y - radius * 0.36f))
 }

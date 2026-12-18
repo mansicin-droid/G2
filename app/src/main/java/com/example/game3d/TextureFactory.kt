@@ -21,6 +21,9 @@ class TextureBundle {
     val waterTex: Int = createWaterTexture()
     val rainbowTex: Int = createRainbowTexture()
     val raceTrackTex: Int = createRaceTrackTexture()
+    val leafTex: Int = createLeafTexture()
+    val mushroomTex: Int = createMushroomCapTexture()
+    val metalTex: Int = createMetalTexture()
     val whiteTex: Int = createWhiteTexture()
 
     private fun uploadBitmap(bitmap: Bitmap, repeat: Boolean = true): Int {
@@ -281,6 +284,93 @@ class TextureBundle {
                 9f,
                 dashPaint
             )
+        }
+        return uploadBitmap(bmp)
+    }
+
+    private fun createLeafTexture(): Int {
+        val size = 256
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(Color.rgb(220, 245, 220))
+
+        val rng = Random(512)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (i in 0 until 95) {
+            val cx = rng.nextFloat() * size
+            val cy = rng.nextFloat() * size
+            val r = 16f + rng.nextFloat() * 26f
+            paint.color = when (i % 3) {
+                0 -> Color.argb(120, 255, 255, 255)
+                1 -> Color.argb(105, 165, 232, 168)
+                else -> Color.argb(90, 128, 206, 134)
+            }
+            canvas.drawCircle(cx, cy, r, paint)
+        }
+        return uploadBitmap(bmp)
+    }
+
+    private fun createMushroomCapTexture(): Int {
+        val size = 256
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val bg = Paint().apply {
+            shader = LinearGradient(
+                0f, 0f, 0f, size.toFloat(),
+                intArrayOf(Color.rgb(255, 92, 82), Color.rgb(232, 48, 46)),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), bg)
+
+        val spotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(255, 246, 224)
+        }
+        val spots = listOf(
+            Triple(44f, 52f, 22f),
+            Triple(128f, 38f, 18f),
+            Triple(206f, 64f, 24f),
+            Triple(86f, 132f, 26f),
+            Triple(178f, 140f, 20f),
+            Triple(42f, 206f, 19f),
+            Triple(138f, 214f, 24f),
+            Triple(222f, 208f, 17f)
+        )
+        for ((sx, sy, sr) in spots) {
+            canvas.drawCircle(sx, sy, sr, spotPaint)
+        }
+        return uploadBitmap(bmp)
+    }
+
+    private fun createMetalTexture(): Int {
+        val size = 256
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val bg = Paint().apply {
+            shader = LinearGradient(
+                0f, 0f, size.toFloat(), size.toFloat(),
+                intArrayOf(Color.rgb(232, 240, 250), Color.rgb(252, 254, 255), Color.rgb(212, 224, 240)),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), bg)
+
+        val seamPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(68, 120, 148, 182)
+            strokeWidth = 3f
+        }
+        canvas.drawLine(0f, size * 0.5f, size.toFloat(), size * 0.5f, seamPaint)
+        canvas.drawLine(size * 0.5f, 0f, size * 0.5f, size.toFloat(), seamPaint)
+
+        val rivetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(110, 255, 255, 255)
+        }
+        for (rx in listOf(18f, size - 18f)) {
+            for (ry in listOf(18f, size - 18f)) {
+                canvas.drawCircle(rx, ry, 4f, rivetPaint)
+            }
         }
         return uploadBitmap(bmp)
     }

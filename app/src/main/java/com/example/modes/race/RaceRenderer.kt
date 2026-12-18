@@ -236,24 +236,24 @@ class RaceRenderer(
             val mx = world.moverPositionsX[i]
             val spin = world.worldTime * 80f
             Math3D.setTransform(modelMatrix, mx, 0.85f, m.z, rotYDeg = spin, sx = m.radius * 1.9f, sy = m.radius * 1.9f, sz = m.radius * 1.9f)
-            drawMesh(smoothSphereMesh, textures.whiteTex, 0.68f, 0.32f, 1.0f, 0.52f)
+            drawMesh(smoothSphereMesh, textures.metalTex, 0.68f, 0.34f, 1.0f, 0.62f)
             Math3D.setTransform(modelMatrix, mx, 0.85f, m.z, rotXDeg = 75f, rotYDeg = -spin, sx = m.radius * 2.15f, sy = 0.38f, sz = m.radius * 2.15f)
-            drawMesh(torusMesh, textures.whiteTex, 1.0f, 0.86f, 0.24f, 0.65f)
+            drawMesh(torusMesh, textures.metalTex, 1.0f, 0.86f, 0.24f, 0.72f)
         }
 
         // Pads (Trampolines & Speed Pads)
         for (p in world.pads) {
             if (p.isTrampoline) {
                 Math3D.setTransform(modelMatrix, p.x, 0.25f, p.z, sx = 2.4f, sy = 0.45f, sz = 2.4f)
-                drawMesh(cylinderMesh, textures.whiteTex, 1.0f, 0.44f, 0.20f, 0.45f)
+                drawMesh(cylinderMesh, textures.metalTex, 1.0f, 0.44f, 0.20f, 0.50f)
                 Math3D.setTransform(modelMatrix, p.x, 0.46f, p.z, sx = 1.9f, sy = 0.20f, sz = 1.9f)
-                drawMesh(cylinderMesh, textures.whiteTex, 1.0f, 0.92f, 0.22f, 0.55f)
+                drawMesh(cylinderMesh, textures.mushroomTex, 1.0f, 0.94f, 0.45f, 0.58f)
             } else {
                 Math3D.setTransform(modelMatrix, p.x, 0.08f, p.z, sx = 2.2f, sy = 0.12f, sz = 3.2f)
                 drawMesh(unitBoxMesh, textures.rainbowTex, 0.46f, 1.0f, 0.92f, 0.65f)
                 val pulse = 1.0f + 0.12f * sin(world.worldTime * 6f)
                 Math3D.setTransform(modelMatrix, p.x, 0.35f, p.z, rotYDeg = world.worldTime * 110f, sx = 0.72f * pulse, sy = 0.72f * pulse, sz = 0.72f * pulse)
-                drawMesh(starMesh, textures.whiteTex, 1.0f, 0.95f, 0.35f, 0.68f)
+                drawMesh(starMesh, textures.metalTex, 1.0f, 0.95f, 0.35f, 0.74f)
             }
         }
 
@@ -261,12 +261,12 @@ class RaceRenderer(
         val fz = -world.trackLength
         for (side in -1..1 step 2) {
             Math3D.setTransform(modelMatrix, side * 3.8f, 2.5f, fz, sx = 0.65f, sy = 5.0f, sz = 0.65f)
-            drawMesh(cylinderMesh, textures.whiteTex, 1.0f, 0.84f, 0.22f, 0.50f)
+            drawMesh(cylinderMesh, textures.metalTex, 1.0f, 0.84f, 0.22f, 0.62f)
         }
         Math3D.setTransform(modelMatrix, 0f, 5.1f, fz, sx = 8.4f, sy = 0.8f, sz = 0.8f)
         drawMesh(unitBoxMesh, textures.rainbowTex, 1f, 1f, 1f, 0.55f)
         Math3D.setTransform(modelMatrix, 0f, 6.2f + sin(world.worldTime * 3f) * 0.2f, fz, rotYDeg = world.worldTime * 75f, sx = 1.3f, sy = 1.3f, sz = 1.3f)
-        drawMesh(starMesh, textures.whiteTex, 1.0f, 0.90f, 0.20f, 0.70f)
+        drawMesh(starMesh, textures.metalTex, 1.0f, 0.92f, 0.24f, 0.76f)
     }
 
     private fun drawObstacleOutlines() {
