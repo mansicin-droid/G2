@@ -9,8 +9,8 @@ import com.example.data.PetCompanion
 import com.example.game3d.Math3D
 import com.example.game3d.Vec3
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 data class RaceHurdle(
@@ -34,9 +34,158 @@ data class RacePad(
     val isTrampoline: Boolean
 )
 
+data class RaceCourseSpec(
+    val id: Int,
+    val title: String,
+    val subtitle: String,
+    val trackLength: Float,
+    val botBaseSpeed: Float,
+    val skyHorizon: FloatArray,
+    val skyMid: FloatArray,
+    val skyZenith: FloatArray,
+    val starIntensity: Float,
+    val fogColor: FloatArray,
+    val trackTint: FloatArray,
+    val railColor: FloatArray,
+    val hurdles: List<RaceHurdle>,
+    val movers: List<RaceMover>,
+    val pads: List<RacePad>
+)
+
+object RaceCourses {
+    val stage1 = RaceCourseSpec(
+        id = 1,
+        title = "Gökkuşağı Otoyolu",
+        subtitle = "Mavi gökyüzünde 95m engelli koşu etabı",
+        trackLength = 95f,
+        botBaseSpeed = 5.45f,
+        skyHorizon = floatArrayOf(0.84f, 0.96f, 1.00f),
+        skyMid = floatArrayOf(0.30f, 0.74f, 0.99f),
+        skyZenith = floatArrayOf(0.11f, 0.40f, 0.86f),
+        starIntensity = 0f,
+        fogColor = floatArrayOf(0.68f, 0.90f, 1.0f),
+        trackTint = floatArrayOf(1.0f, 1.0f, 1.0f),
+        railColor = floatArrayOf(1.0f, 0.78f, 0.18f),
+        hurdles = listOf(
+            RaceHurdle(z = -14f, xCenter = 0f, width = 7.4f, height = 1.05f),
+            RaceHurdle(z = -28f, xCenter = -1.6f, width = 4.2f, height = 1.15f),
+            RaceHurdle(z = -42f, xCenter = 1.4f, width = 4.5f, height = 1.15f),
+            RaceHurdle(z = -58f, xCenter = 0f, width = 7.6f, height = 1.15f),
+            RaceHurdle(z = -74f, xCenter = -1.2f, width = 5.0f, height = 1.25f),
+            RaceHurdle(z = -84f, xCenter = 1.2f, width = 4.6f, height = 1.15f)
+        ),
+        movers = listOf(
+            RaceMover(z = -21f, baseX = 0f, rangeX = 2.8f, speed = 2.1f, radius = 0.88f),
+            RaceMover(z = -49f, baseX = 0f, rangeX = 3.0f, speed = 2.6f, radius = 0.92f),
+            RaceMover(z = -66f, baseX = 0f, rangeX = 2.9f, speed = 2.9f, radius = 0.92f),
+            RaceMover(z = -80f, baseX = 0f, rangeX = 2.7f, speed = 3.1f, radius = 0.90f)
+        ),
+        pads = listOf(
+            RacePad(x = -1.8f, z = -9f, isTrampoline = false),
+            RacePad(x = 1.8f, z = -34f, isTrampoline = true),
+            RacePad(x = 0f, z = -53f, isTrampoline = false),
+            RacePad(x = -1.6f, z = -70f, isTrampoline = true),
+            RacePad(x = 1.5f, z = -88f, isTrampoline = false)
+        )
+    )
+
+    val stage2 = RaceCourseSpec(
+        id = 2,
+        title = "Gün Batımı Geçidi",
+        subtitle = "Turuncu bulutlar arasında 120m hızlı etap",
+        trackLength = 120f,
+        botBaseSpeed = 6.15f,
+        skyHorizon = floatArrayOf(1.00f, 0.72f, 0.46f),
+        skyMid = floatArrayOf(0.92f, 0.42f, 0.62f),
+        skyZenith = floatArrayOf(0.28f, 0.16f, 0.52f),
+        starIntensity = 0.25f,
+        fogColor = floatArrayOf(0.96f, 0.66f, 0.56f),
+        trackTint = floatArrayOf(1.0f, 0.92f, 0.86f),
+        railColor = floatArrayOf(1.0f, 0.46f, 0.26f),
+        hurdles = listOf(
+            RaceHurdle(z = -15f, xCenter = -1.2f, width = 5.2f, height = 1.15f),
+            RaceHurdle(z = -30f, xCenter = 1.4f, width = 5.2f, height = 1.15f),
+            RaceHurdle(z = -46f, xCenter = 0f, width = 7.8f, height = 1.20f),
+            RaceHurdle(z = -63f, xCenter = -1.5f, width = 4.6f, height = 1.25f),
+            RaceHurdle(z = -80f, xCenter = 0f, width = 7.8f, height = 1.20f),
+            RaceHurdle(z = -96f, xCenter = 1.2f, width = 5.2f, height = 1.25f),
+            RaceHurdle(z = -110f, xCenter = 0f, width = 7.4f, height = 1.15f)
+        ),
+        movers = listOf(
+            RaceMover(z = -22f, baseX = 0f, rangeX = 3.0f, speed = 2.6f, radius = 0.92f),
+            RaceMover(z = -38f, baseX = 0f, rangeX = 3.1f, speed = 2.9f, radius = 0.94f),
+            RaceMover(z = -55f, baseX = 0f, rangeX = 3.0f, speed = 3.2f, radius = 0.94f),
+            RaceMover(z = -72f, baseX = 0f, rangeX = 3.1f, speed = 3.3f, radius = 0.94f),
+            RaceMover(z = -88f, baseX = 0f, rangeX = 2.9f, speed = 3.5f, radius = 0.94f),
+            RaceMover(z = -104f, baseX = 0f, rangeX = 3.0f, speed = 3.6f, radius = 0.92f)
+        ),
+        pads = listOf(
+            RacePad(x = 1.6f, z = -10f, isTrampoline = false),
+            RacePad(x = -1.8f, z = -26f, isTrampoline = true),
+            RacePad(x = 0f, z = -42f, isTrampoline = false),
+            RacePad(x = 1.8f, z = -60f, isTrampoline = false),
+            RacePad(x = -1.5f, z = -76f, isTrampoline = true),
+            RacePad(x = 0f, z = -92f, isTrampoline = false),
+            RacePad(x = -1.4f, z = -114f, isTrampoline = false)
+        )
+    )
+
+    val stage3 = RaceCourseSpec(
+        id = 3,
+        title = "Galaksi Otoyolu",
+        subtitle = "Yıldızlı uzay pistinde 145m süper final yarışı",
+        trackLength = 145f,
+        botBaseSpeed = 6.75f,
+        skyHorizon = floatArrayOf(0.32f, 0.24f, 0.72f),
+        skyMid = floatArrayOf(0.14f, 0.12f, 0.44f),
+        skyZenith = floatArrayOf(0.04f, 0.04f, 0.16f),
+        starIntensity = 0.95f,
+        fogColor = floatArrayOf(0.20f, 0.16f, 0.46f),
+        trackTint = floatArrayOf(0.84f, 0.90f, 1.0f),
+        railColor = floatArrayOf(0.26f, 0.90f, 1.0f),
+        hurdles = listOf(
+            RaceHurdle(z = -16f, xCenter = 0f, width = 7.6f, height = 1.20f),
+            RaceHurdle(z = -32f, xCenter = -1.4f, width = 5.0f, height = 1.25f),
+            RaceHurdle(z = -48f, xCenter = 1.4f, width = 5.0f, height = 1.25f),
+            RaceHurdle(z = -65f, xCenter = 0f, width = 8.0f, height = 1.25f),
+            RaceHurdle(z = -84f, xCenter = -1.2f, width = 5.2f, height = 1.25f),
+            RaceHurdle(z = -102f, xCenter = 0f, width = 8.0f, height = 1.30f),
+            RaceHurdle(z = -120f, xCenter = 1.3f, width = 5.2f, height = 1.25f),
+            RaceHurdle(z = -135f, xCenter = 0f, width = 7.6f, height = 1.20f)
+        ),
+        movers = listOf(
+            RaceMover(z = -24f, baseX = 0f, rangeX = 3.1f, speed = 3.0f, radius = 0.94f),
+            RaceMover(z = -40f, baseX = 0f, rangeX = 3.1f, speed = 3.4f, radius = 0.95f),
+            RaceMover(z = -57f, baseX = 0f, rangeX = 3.2f, speed = 3.6f, radius = 0.95f),
+            RaceMover(z = -75f, baseX = 0f, rangeX = 3.1f, speed = 3.8f, radius = 0.96f),
+            RaceMover(z = -93f, baseX = 0f, rangeX = 3.1f, speed = 3.9f, radius = 0.95f),
+            RaceMover(z = -111f, baseX = 0f, rangeX = 3.2f, speed = 4.1f, radius = 0.95f),
+            RaceMover(z = -128f, baseX = 0f, rangeX = 3.0f, speed = 4.2f, radius = 0.94f)
+        ),
+        pads = listOf(
+            RacePad(x = 0f, z = -9f, isTrampoline = false),
+            RacePad(x = 1.7f, z = -28f, isTrampoline = true),
+            RacePad(x = -1.6f, z = -44f, isTrampoline = false),
+            RacePad(x = 0f, z = -61f, isTrampoline = false),
+            RacePad(x = 1.8f, z = -80f, isTrampoline = true),
+            RacePad(x = -1.5f, z = -98f, isTrampoline = false),
+            RacePad(x = 0f, z = -115f, isTrampoline = false),
+            RacePad(x = 1.5f, z = -139f, isTrampoline = false)
+        )
+    )
+
+    val all: List<RaceCourseSpec> = listOf(stage1, stage2, stage3)
+
+    fun forIndex(index: Int): RaceCourseSpec =
+        all.firstOrNull { it.id == index } ?: stage1
+}
+
 data class RaceHudState(
+    val levelIndex: Int = 1,
+    val levelTitle: String = RaceCourses.stage1.title,
     val progressFraction: Float = 0f,
     val elapsedSec: Float = 0f,
+    val speedKmh: Int = 0,
     val playerRank: Int = 1,
     val finished: Boolean = false,
     val starsEarned: Int = 0,
@@ -50,34 +199,21 @@ class RaceWorldState(
     private val onHapticVictory: () -> Unit,
     private val onHudChanged: (RaceHudState) -> Unit
 ) {
-    val trackLength = 95f
+    @Volatile
+    var currentLevelIndex: Int = 1
+        private set
+
+    @Volatile
+    var activeCourse: RaceCourseSpec = RaceCourses.stage1
+        private set
+
+    val trackLength: Float get() = activeCourse.trackLength
     val halfWidth = 4.6f
+    val hurdles: List<RaceHurdle> get() = activeCourse.hurdles
+    val movers: List<RaceMover> get() = activeCourse.movers
+    val pads: List<RacePad> get() = activeCourse.pads
 
-    val hurdles = listOf(
-        RaceHurdle(z = -14f, xCenter = 0f, width = 7.4f, height = 1.05f),
-        RaceHurdle(z = -28f, xCenter = -1.6f, width = 4.2f, height = 1.15f),
-        RaceHurdle(z = -42f, xCenter = 1.4f, width = 4.5f, height = 1.15f),
-        RaceHurdle(z = -58f, xCenter = 0f, width = 7.6f, height = 1.15f),
-        RaceHurdle(z = -74f, xCenter = -1.2f, width = 5.0f, height = 1.25f),
-        RaceHurdle(z = -84f, xCenter = 1.2f, width = 4.6f, height = 1.15f)
-    )
-
-    val movers = listOf(
-        RaceMover(z = -21f, baseX = 0f, rangeX = 2.8f, speed = 2.1f, radius = 0.88f),
-        RaceMover(z = -49f, baseX = 0f, rangeX = 3.0f, speed = 2.6f, radius = 0.92f),
-        RaceMover(z = -66f, baseX = 0f, rangeX = 2.9f, speed = 2.9f, radius = 0.92f),
-        RaceMover(z = -80f, baseX = 0f, rangeX = 2.7f, speed = 3.1f, radius = 0.90f)
-    )
-
-    val pads = listOf(
-        RacePad(x = -1.8f, z = -9f, isTrampoline = false),
-        RacePad(x = 1.8f, z = -34f, isTrampoline = true),
-        RacePad(x = 0f, z = -53f, isTrampoline = false),
-        RacePad(x = -1.6f, z = -70f, isTrampoline = true),
-        RacePad(x = 1.5f, z = -88f, isTrampoline = false)
-    )
-
-    val moverPositionsX = FloatArray(movers.size)
+    val moverPositionsX = FloatArray(12)
 
     val playerPos = Vec3(0f, 0f, -1f)
     val playerVel = Vec3()
@@ -122,12 +258,13 @@ class RaceWorldState(
     var worldTime = 0f
     private var raceElapsed = 0f
     private var finished = false
+    private var earnedStars = 0
     private var hudDirtyTimer = 0f
     private var hintMsg = "Engellerden zıpla, hız bantlarına bas!"
     private var hintTimer = 3.5f
 
     init {
-        resetRace()
+        resetRace(1)
     }
 
     fun applyCustomization(
@@ -150,7 +287,11 @@ class RaceWorldState(
         jumpRequested = true
     }
 
-    fun resetRace() {
+    fun resetRace(levelIndex: Int = currentLevelIndex) {
+        val course = RaceCourses.forIndex(levelIndex)
+        currentLevelIndex = course.id
+        activeCourse = course
+
         playerPos.set(-1.3f, 0f, -1.5f)
         playerVel.set(0f, 0f, 0f)
         playerYawDeg = 180f
@@ -166,8 +307,12 @@ class RaceWorldState(
         worldTime = 0f
         raceElapsed = 0f
         finished = false
+        earnedStars = 0
         paused = false
-        hintMsg = "🤖 Yarış Botu ile kapış! İleri koş ve zıpla!"
+        for (i in course.movers.indices) {
+            moverPositionsX[i] = course.movers[i].baseX
+        }
+        hintMsg = "Etap ${course.id}: ${course.title} başlıyor!"
         hintTimer = 3.5f
         publishHud()
     }
@@ -177,8 +322,9 @@ class RaceWorldState(
         if (paused) return
 
         worldTime += dt
-        for (i in movers.indices) {
-            val m = movers[i]
+        val curMovers = activeCourse.movers
+        for (i in curMovers.indices) {
+            val m = curMovers[i]
             moverPositionsX[i] = m.baseX + sin(worldTime * m.speed + i * 1.4f) * m.rangeX
         }
 
@@ -196,15 +342,17 @@ class RaceWorldState(
             if (playerPos.z <= -trackLength) {
                 finished = true
                 val botFinishedFirst = botPos.z <= -trackLength && botPos.z < playerPos.z
-                val stars = when {
-                    !botFinishedFirst && raceElapsed < 22f -> 3
-                    !botFinishedFirst || raceElapsed < 28f -> 2
+                val goldThreshold = trackLength / 4.2f
+                val silverThreshold = trackLength / 3.3f
+                earnedStars = when {
+                    !botFinishedFirst && raceElapsed < goldThreshold -> 3
+                    !botFinishedFirst || raceElapsed < silverThreshold -> 2
                     else -> 1
                 }
-                hintMsg = if (!botFinishedFirst) "Tebrikler! Yarışı 1. tamamladın!" else "Harika koşu! Parkur tamamlandı!"
+                hintMsg = if (!botFinishedFirst) "Tebrikler! Etabı 1. tamamladın!" else "Harika koşu! Parkur tamamlandı!"
                 onSound(SoundEffect.VICTORY)
                 onHapticVictory()
-                publishHud(starsOverride = stars)
+                publishHud()
                 return
             }
         }
@@ -223,9 +371,8 @@ class RaceWorldState(
 
         val inX = Math3D.clamp(moveInputX, -1f, 1f)
         val inY = Math3D.clamp(moveInputY, -1f, 1f)
-        val baseSpeed = if (boostTimer > 0f) 14.5f else if (dashHeld) 11.2f else 8.8f
-        // Encourage natural forward flow on race track when pushing forward
-        val targetVx = inX * 7.8f
+        val baseSpeed = if (boostTimer > 0f) 15.2f else if (dashHeld) 11.4f else 9.0f
+        val targetVx = inX * 8.0f
         val targetVz = -inY * baseSpeed
 
         playerVel.x = Math3D.lerp(playerVel.x, targetVx, Math3D.clamp(10f * dt, 0f, 1f))
@@ -234,7 +381,7 @@ class RaceWorldState(
         if (jumpRequested) {
             jumpRequested = false
             if (grounded) {
-                playerVel.y = 11.4f
+                playerVel.y = 11.6f
                 grounded = false
                 scaleX = 0.80f; scaleY = 1.28f; scaleZ = 0.80f
                 onSound(SoundEffect.JUMP)
@@ -247,11 +394,9 @@ class RaceWorldState(
         playerPos.y += playerVel.y * dt
         playerPos.z += playerVel.z * dt
 
-        // Keep comfortably within sky guardrails
         playerPos.x = Math3D.clamp(playerPos.x, -halfWidth + 0.45f, halfWidth - 0.45f)
         if (playerPos.z > 0.5f) playerPos.z = 0.5f
 
-        // Track floor
         val wasGrounded = grounded
         if (playerPos.y <= 0f) {
             playerPos.y = 0f
@@ -262,7 +407,6 @@ class RaceWorldState(
             }
         }
 
-        // Hurdle collision (soft bouncy knockback if not jumped over)
         for (h in hurdles) {
             val halfW = h.width * 0.5f + 0.35f
             if (abs(playerPos.z - h.z) < 0.55f && abs(playerPos.x - h.xCenter) < halfW) {
@@ -279,7 +423,6 @@ class RaceWorldState(
             }
         }
 
-        // Moving bouncy blockers (soft toy cushions)
         for (i in movers.indices) {
             val m = movers[i]
             val mx = moverPositionsX[i]
@@ -296,20 +439,19 @@ class RaceWorldState(
             }
         }
 
-        // Trampolines & Speed pads
         for (p in pads) {
             val dx = playerPos.x - p.x
             val dz = playerPos.z - p.z
             if (dx * dx + dz * dz < 1.65f * 1.65f && playerPos.y < 0.8f) {
                 if (p.isTrampoline && playerVel.y <= 4f) {
-                    playerVel.y = 15.2f
+                    playerVel.y = 15.4f
                     grounded = false
                     scaleX = 0.78f; scaleY = 1.32f; scaleZ = 0.78f
                     onSound(SoundEffect.TRAMPOLINE)
                     onHapticBounce()
                 } else if (!p.isTrampoline && boostTimer < 0.5f) {
                     boostTimer = 1.6f
-                    playerVel.z = -14.5f
+                    playerVel.z = -15.2f
                     hintMsg = "Süper Hız!"
                     hintTimer = 1.5f
                     onSound(SoundEffect.STAR_SHARD)
@@ -332,10 +474,9 @@ class RaceWorldState(
 
     private fun stepBot(dt: Float) {
         if (botPos.z <= -trackLength) return
-        val speed = 5.45f + sin(worldTime * 1.1f) * 0.45f
+        val speed = activeCourse.botBaseSpeed + sin(worldTime * 1.1f) * 0.45f
         botPos.z -= speed * dt
 
-        // Gently weave away from hurdles or hop over them
         val upcomingHurdle = hurdles.firstOrNull { abs(it.z - botPos.z) < 2.2f }
         if (upcomingHurdle != null && botPos.y <= 0.05f) {
             botVy = 10.6f
@@ -378,16 +519,20 @@ class RaceWorldState(
         )
     }
 
-    private fun publishHud(starsOverride: Int? = null) {
+    private fun publishHud() {
         val frac = (-playerPos.z / trackLength).coerceIn(0f, 1f)
         val rank = if (playerPos.z <= botPos.z) 1 else 2
+        val speedKmh = (Math3D.length2D(playerVel.x, playerVel.z) * 5.2f).roundToInt()
         onHudChanged(
             RaceHudState(
+                levelIndex = currentLevelIndex,
+                levelTitle = activeCourse.title,
                 progressFraction = frac,
                 elapsedSec = raceElapsed,
+                speedKmh = speedKmh,
                 playerRank = rank,
                 finished = finished,
-                starsEarned = starsOverride ?: 0,
+                starsEarned = if (finished) earnedStars else 0,
                 hintText = hintMsg
             )
         )

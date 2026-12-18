@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.audio.SoundEffect
+import com.example.data.ExplorerCharacter
 import com.example.data.GameSettings
 import com.example.ui.VirtualJoystick
 import com.example.ui.theme.CoralAction
@@ -508,6 +509,7 @@ fun SoccerScreen(
                 haloColor = SunnyGold,
                 skinOrVisor = Color(0xFFFFD8B8),
                 isBot = false,
+                character = settings.character,
                 facingDeg = player.facingDeg,
                 moveSpeed = hypot(player.vx, player.vy),
                 animTime = animTime,
@@ -815,6 +817,7 @@ private fun DrawScope.drawSoccerPlayer(
     haloColor: Color,
     skinOrVisor: Color,
     isBot: Boolean,
+    character: ExplorerCharacter = ExplorerCharacter.KAAN,
     facingDeg: Float,
     moveSpeed: Float,
     animTime: Float,
@@ -895,19 +898,80 @@ private fun DrawScope.drawSoccerPlayer(
         drawCircle(skinOrVisor, radius = radius * 0.10f, center = Offset(center.x - radius * 0.16f, center.y - radius * 0.06f))
         drawCircle(skinOrVisor, radius = radius * 0.10f, center = Offset(center.x + radius * 0.16f, center.y - radius * 0.06f))
     } else {
-        drawCircle(skinOrVisor, radius = radius * 0.52f, center = Offset(center.x, center.y - radius * 0.06f))
-        drawCircle(ink, radius = radius * 0.52f, center = Offset(center.x, center.y - radius * 0.06f), style = Stroke(width = 3.2f))
-        // Hair arc
-        drawArc(
-            color = Color(0xFF3E2417),
-            startAngle = 190f,
-            sweepAngle = 160f,
-            useCenter = true,
-            topLeft = Offset(center.x - radius * 0.52f, center.y - radius * 0.58f),
-            size = Size(radius * 1.04f, radius * 0.65f)
+        val hairColor = when (character) {
+            ExplorerCharacter.ELIF -> Color(0xFF4A2B1D)
+            ExplorerCharacter.MINA -> Color(0xFF7B3EC4)
+            ExplorerCharacter.ATLAS -> Color(0xFF233252)
+            ExplorerCharacter.KAAN -> Color(0xFF3E2417)
+        }
+        val irisColor = when (character) {
+            ExplorerCharacter.ELIF -> Color(0xFF2E7D32)
+            ExplorerCharacter.MINA -> Color(0xFF6A3FA0)
+            ExplorerCharacter.ATLAS -> Color(0xFF1565C0)
+            ExplorerCharacter.KAAN -> Color(0xFF5D3A1A)
+        }
+        val headR = radius * 0.64f
+        val headCenter = Offset(center.x, center.y - radius * 0.08f)
+
+        // Twin pigtails / space puffs for Elif & Mina
+        if (character == ExplorerCharacter.ELIF || character == ExplorerCharacter.MINA) {
+            drawCircle(hairColor, radius = headR * 0.40f, center = Offset(headCenter.x - headR * 0.92f, headCenter.y - headR * 0.18f))
+            drawCircle(hairColor, radius = headR * 0.40f, center = Offset(headCenter.x + headR * 0.92f, headCenter.y - headR * 0.18f))
+            drawCircle(ink, radius = headR * 0.40f, center = Offset(headCenter.x - headR * 0.92f, headCenter.y - headR * 0.18f), style = Stroke(width = 2.6f))
+            drawCircle(ink, radius = headR * 0.40f, center = Offset(headCenter.x + headR * 0.92f, headCenter.y - headR * 0.18f), style = Stroke(width = 2.6f))
+        }
+
+        // Big 4-year-old Toddler Head
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFFECE0), skinOrVisor),
+                center = Offset(headCenter.x - headR * 0.2f, headCenter.y - headR * 0.25f),
+                radius = headR * 1.3f
+            ),
+            radius = headR,
+            center = headCenter
         )
-        drawCircle(ink, radius = radius * 0.08f, center = Offset(center.x - radius * 0.17f, center.y - radius * 0.04f))
-        drawCircle(ink, radius = radius * 0.08f, center = Offset(center.x + radius * 0.17f, center.y - radius * 0.04f))
+        drawCircle(ink, radius = headR, center = headCenter, style = Stroke(width = 3.4f))
+
+        // Fluffy Toddler Hair Dome + Bangs
+        drawArc(
+            color = hairColor,
+            startAngle = 185f,
+            sweepAngle = 170f,
+            useCenter = true,
+            topLeft = Offset(headCenter.x - headR * 1.02f, headCenter.y - headR * 1.06f),
+            size = Size(headR * 2.04f, headR * 1.24f)
+        )
+        drawCircle(hairColor, radius = headR * 0.30f, center = Offset(headCenter.x - headR * 0.22f, headCenter.y - headR * 0.64f))
+        drawCircle(hairColor, radius = headR * 0.32f, center = Offset(headCenter.x + headR * 0.22f, headCenter.y - headR * 0.64f))
+
+        // Atlas's Cute Forehead Aviator Goggles
+        if (character == ExplorerCharacter.ATLAS) {
+            for (gx in listOf(-0.34f, 0.34f)) {
+                drawCircle(Color(0xFF5AE2FF), radius = headR * 0.24f, center = Offset(headCenter.x + headR * gx, headCenter.y - headR * 0.54f))
+                drawCircle(ink, radius = headR * 0.24f, center = Offset(headCenter.x + headR * gx, headCenter.y - headR * 0.54f), style = Stroke(width = 2.4f))
+            }
+        }
+
+        // Giant Sparkling Toddler Eyes + Rosy Cheeks + Smile
+        for (ex in listOf(-0.32f, 0.32f)) {
+            val ec = Offset(headCenter.x + headR * ex, headCenter.y + headR * 0.02f)
+            drawCircle(Color.White, radius = headR * 0.20f, center = ec)
+            drawCircle(irisColor, radius = headR * 0.14f, center = ec)
+            drawCircle(ink, radius = headR * 0.09f, center = ec)
+            drawCircle(Color.White, radius = headR * 0.055f, center = Offset(ec.x - headR * 0.05f, ec.y - headR * 0.06f))
+        }
+        drawCircle(Color(0x78FF7C96), radius = headR * 0.16f, center = Offset(headCenter.x - headR * 0.52f, headCenter.y + headR * 0.28f))
+        drawCircle(Color(0x78FF7C96), radius = headR * 0.16f, center = Offset(headCenter.x + headR * 0.52f, headCenter.y + headR * 0.28f))
+        drawArc(
+            color = ink,
+            startAngle = 15f,
+            sweepAngle = 150f,
+            useCenter = false,
+            topLeft = Offset(headCenter.x - headR * 0.24f, headCenter.y + headR * 0.22f),
+            size = Size(headR * 0.48f, headR * 0.28f),
+            style = Stroke(width = 2.8f, cap = StrokeCap.Round)
+        )
     }
 }
 

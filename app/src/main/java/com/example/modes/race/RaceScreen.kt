@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Pause
@@ -45,13 +46,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.VirtualJoystick
 import com.example.ui.theme.CoralAction
 import com.example.ui.theme.CosmicNavy
@@ -64,6 +66,7 @@ import java.util.Locale
 fun RaceScreen(
     world: RaceWorldState,
     hud: RaceHudState,
+    onSelectStage: (Int) -> Unit = { world.resetRace(it) },
     onExitToMenu: () -> Unit
 ) {
     var pauseOpen by remember { mutableStateOf(false) }
@@ -129,8 +132,8 @@ fun RaceScreen(
 
             Surface(
                 shape = RoundedCornerShape(22.dp),
-                color = CosmicNavy.copy(alpha = 0.82f),
-                modifier = Modifier.widthIn(min = 280.dp, max = 460.dp)
+                color = CosmicNavy.copy(alpha = 0.84f),
+                modifier = Modifier.widthIn(min = 310.dp, max = 520.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -139,10 +142,17 @@ fun RaceScreen(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "${hud.playerRank}. Sıra • Sen vs 🤖 Yarış Botu",
+                            text = "E${hud.levelIndex}/3 • ${hud.levelTitle}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color(0xFF8BE9FD),
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "${hud.playerRank}. Sıra • ${hud.speedKmh} km/s",
                             style = MaterialTheme.typography.titleMedium,
                             color = SunnyGold
                         )
@@ -272,21 +282,43 @@ fun RaceScreen(
                     shape = RoundedCornerShape(28.dp),
                     color = MaterialTheme.colorScheme.surface,
                     shadowElevation = 10.dp,
-                    modifier = Modifier.widthIn(max = 380.dp).padding(16.dp)
+                    modifier = Modifier.widthIn(max = 420.dp).padding(16.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(22.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text("Yarış Duraklatıldı", style = MaterialTheme.typography.headlineMedium, color = CosmicNavy)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            RaceCourses.all.forEach { st ->
+                                val active = st.id == hud.levelIndex
+                                Button(
+                                    onClick = {
+                                        pauseOpen = false
+                                        onSelectStage(st.id)
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (active) SkyHorizon else Color(0xFFE7EFF7),
+                                        contentColor = if (active) Color.White else CosmicNavy
+                                    ),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.weight(1f).height(48.dp)
+                                ) {
+                                    Text("Etap ${st.id}")
+                                }
+                            }
+                        }
                         Button(
                             onClick = { pauseOpen = false; world.paused = false },
                             colors = ButtonDefaults.buttonColors(containerColor = EmeraldGrass),
                             modifier = Modifier.fillMaxWidth().height(52.dp)
                         ) { Text("Devam Et") }
                         OutlinedButton(
-                            onClick = { pauseOpen = false; world.resetRace() },
+                            onClick = { pauseOpen = false; onSelectStage(hud.levelIndex) },
                             modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) { Text("Yeniden Başlat") }
                         OutlinedButton(
@@ -304,7 +336,7 @@ fun RaceScreen(
                     shape = RoundedCornerShape(28.dp),
                     color = MaterialTheme.colorScheme.surface,
                     shadowElevation = 12.dp,
-                    modifier = Modifier.widthIn(max = 420.dp).padding(16.dp).testTag("race_victory_card")
+                    modifier = Modifier.widthIn(max = 440.dp).padding(16.dp).testTag("race_victory_card")
                 ) {
                     Column(
                         modifier = Modifier.padding(22.dp),
@@ -321,15 +353,26 @@ fun RaceScreen(
                                 )
                             }
                         }
-                        Text("Engelli Yarış Tamam!", style = MaterialTheme.typography.headlineMedium, color = CosmicNavy)
+                        Text("Etap ${hud.levelIndex}: ${hud.levelTitle} Tamam!", style = MaterialTheme.typography.headlineMedium, color = CosmicNavy, textAlign = TextAlign.Center)
                         Text(
                             text = "${hud.playerRank}. Sıra • ${String.format(Locale.US, "%.1f", hud.elapsedSec)} saniye • +${hud.starsEarned} Yıldız",
                             style = MaterialTheme.typography.bodyLarge,
                             textAlign = TextAlign.Center
                         )
+                        if (hud.levelIndex < RaceCourses.all.size) {
+                            Button(
+                                onClick = { onSelectStage(hud.levelIndex + 1) },
+                                colors = ButtonDefaults.buttonColors(containerColor = SkyHorizon),
+                                modifier = Modifier.fillMaxWidth().height(52.dp).testTag("race_next_stage_button")
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Sonraki Etap (Etap ${hud.levelIndex + 1})")
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(
-                                onClick = { world.resetRace() },
+                                onClick = { onSelectStage(hud.levelIndex) },
                                 modifier = Modifier.weight(1f).height(50.dp)
                             ) {
                                 Icon(Icons.Rounded.Refresh, contentDescription = null)

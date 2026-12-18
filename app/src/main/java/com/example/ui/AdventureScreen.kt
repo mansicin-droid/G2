@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.RotateLeft
 import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.rounded.Bolt
@@ -53,17 +54,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.game3d.AdventureGLSurfaceView
 import com.example.game3d.AdventureHudState
+import com.example.game3d.AdventureLevels
 import com.example.game3d.AdventureRenderer
 import com.example.game3d.AdventureWorldState
 import com.example.ui.theme.BerryPurple
@@ -81,6 +84,7 @@ fun AdventureScreen(
     coopIsBot: Boolean = false,
     onPauseToggle: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
+    onSelectLevel: (Int) -> Unit = { world.resetLevel(it) },
     onRestart: () -> Unit,
     onExitToMenu: () -> Unit
 ) {
@@ -131,7 +135,7 @@ fun AdventureScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Pause & Home cluster
+            // Pause & Settings cluster
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
                     shape = CircleShape,
@@ -168,23 +172,35 @@ fun AdventureScreen(
                 }
             }
 
-            // Star & Checkpoint Counters
+            // Chapter + Star & Checkpoint Counters
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = CosmicNavy.copy(alpha = 0.80f)
+                color = CosmicNavy.copy(alpha = 0.84f)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = SkyHorizon.copy(alpha = 0.30f)
+                    ) {
+                        Text(
+                            text = "B${hud.levelIndex}/3 • ${hud.levelTitle}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = SunnyGold,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         repeat(3) { idx ->
                             Icon(
                                 imageVector = Icons.Rounded.Star,
                                 contentDescription = null,
                                 tint = if (idx < hud.starsCollected) SunnyGold else Color.White.copy(alpha = 0.28f),
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
@@ -325,7 +341,6 @@ fun AdventureScreen(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.Bottom
                 ) {
-                    // Hold-to-Dash button
                     Surface(
                         shape = CircleShape,
                         color = BerryPurple,
@@ -364,7 +379,6 @@ fun AdventureScreen(
                         }
                     }
 
-                    // Giant Jump button
                     Button(
                         onClick = { world.requestJump() },
                         shape = CircleShape,
@@ -384,7 +398,7 @@ fun AdventureScreen(
             }
         }
 
-        // Pause Overlay
+        // Pause Overlay with Chapter Switcher
         if (pauseDialogVisible && !hud.isCompleted) {
             Box(
                 modifier = Modifier
@@ -397,7 +411,7 @@ fun AdventureScreen(
                     shape = RoundedCornerShape(28.dp),
                     color = MaterialTheme.colorScheme.surface,
                     modifier = Modifier
-                        .widthIn(max = 460.dp)
+                        .widthIn(max = 480.dp)
                         .fillMaxWidth()
                         .testTag("pause_dialog")
                 ) {
@@ -413,6 +427,36 @@ fun AdventureScreen(
                             style = MaterialTheme.typography.headlineMedium,
                             color = CosmicNavy
                         )
+                        Text(
+                            text = "Bölüm Seç:",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AdventureLevels.all.forEach { lvl ->
+                                val active = lvl.id == hud.levelIndex
+                                Button(
+                                    onClick = {
+                                        pauseDialogVisible = false
+                                        onPauseToggle(false)
+                                        onSelectLevel(lvl.id)
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (active) SkyHorizon else Color(0xFFE7EFF7),
+                                        contentColor = if (active) Color.White else CosmicNavy
+                                    ),
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                ) {
+                                    Text("B${lvl.id}", style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
                         Button(
                             onClick = {
                                 pauseDialogVisible = false
@@ -422,7 +466,7 @@ fun AdventureScreen(
                             shape = RoundedCornerShape(20.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(56.dp)
+                                .height(54.dp)
                                 .testTag("resume_button")
                         ) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null)
@@ -438,7 +482,7 @@ fun AdventureScreen(
                             shape = RoundedCornerShape(20.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(54.dp)
+                                .height(52.dp)
                                 .testTag("restart_button")
                         ) {
                             Icon(Icons.Rounded.Refresh, contentDescription = null)
@@ -454,7 +498,7 @@ fun AdventureScreen(
                             shape = RoundedCornerShape(20.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(54.dp)
+                                .height(52.dp)
                                 .testTag("exit_menu_button")
                         ) {
                             Icon(Icons.Rounded.Home, contentDescription = null)
@@ -466,7 +510,7 @@ fun AdventureScreen(
             }
         }
 
-        // Victory Overlay
+        // Victory Overlay with Next Chapter button
         if (hud.isCompleted) {
             Box(
                 modifier = Modifier
@@ -496,7 +540,7 @@ fun AdventureScreen(
                             color = CosmicNavy
                         )
                         Text(
-                            text = "Zümrüt Çayır Bölümünü Tamamladın!",
+                            text = "Bölüm ${hud.levelIndex}: ${hud.levelTitle} Tamamlandı!",
                             style = MaterialTheme.typography.titleMedium,
                             color = SkyHorizon,
                             textAlign = TextAlign.Center
@@ -516,30 +560,50 @@ fun AdventureScreen(
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Button(
-                            onClick = onRestart,
-                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldGrass),
-                            shape = RoundedCornerShape(20.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp)
-                                .testTag("victory_replay_button")
-                        ) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Tekrar Oyna", style = MaterialTheme.typography.titleLarge)
+                        if (hud.levelIndex < AdventureLevels.all.size) {
+                            Button(
+                                onClick = { onSelectLevel(hud.levelIndex + 1) },
+                                colors = ButtonDefaults.buttonColors(containerColor = SkyHorizon),
+                                shape = RoundedCornerShape(20.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(56.dp)
+                                    .testTag("victory_next_level_button")
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Sonraki Bölüm (Bölüm ${hud.levelIndex + 1})", style = MaterialTheme.typography.titleLarge)
+                            }
                         }
-                        OutlinedButton(
-                            onClick = onExitToMenu,
-                            shape = RoundedCornerShape(20.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(54.dp)
-                                .testTag("victory_menu_button")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Rounded.Home, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Ana Menü", style = MaterialTheme.typography.titleMedium)
+                            OutlinedButton(
+                                onClick = onRestart,
+                                shape = RoundedCornerShape(20.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp)
+                                    .testTag("victory_replay_button")
+                            ) {
+                                Icon(Icons.Rounded.Refresh, contentDescription = null)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Tekrar", style = MaterialTheme.typography.titleMedium)
+                            }
+                            Button(
+                                onClick = onExitToMenu,
+                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldGrass),
+                                shape = RoundedCornerShape(20.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp)
+                                    .testTag("victory_menu_button")
+                            ) {
+                                Icon(Icons.Rounded.Home, contentDescription = null)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Ana Menü", style = MaterialTheme.typography.titleMedium)
+                            }
                         }
                     }
                 }

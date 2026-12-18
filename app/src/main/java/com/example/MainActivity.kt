@@ -25,7 +25,9 @@ import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.GameModeId
 import com.example.modes.boxing.BoxingScreen
+import com.example.modes.flight.FlightScreen
 import com.example.modes.island.IslandDecoratorScreen
+import com.example.modes.marble.MarbleScreen
 import com.example.modes.puzzle.PuzzleHubScreen
 import com.example.modes.race.RaceScreen
 import com.example.modes.soccer.SoccerScreen
@@ -38,6 +40,7 @@ import com.example.social.signOutGoogle
 import com.example.ui.AdventureScreen
 import com.example.ui.CharacterStudioDialog
 import com.example.ui.DailyLimitOverlay
+import com.example.ui.LevelSelectDialog
 import com.example.ui.MainMenuScreen
 import com.example.ui.OnlineSocialRoute
 import com.example.ui.ParentGateDialog
@@ -71,6 +74,9 @@ class MainActivity : ComponentActivity() {
                 val coopSession by viewModel.coopSession.collectAsStateWithLifecycle()
                 val hud by viewModel.hudState.collectAsStateWithLifecycle()
                 val raceHud by viewModel.raceHudState.collectAsStateWithLifecycle()
+                val flightHud by viewModel.flightHudState.collectAsStateWithLifecycle()
+                val marbleHud by viewModel.marbleHudState.collectAsStateWithLifecycle()
+                val pendingLevelSelectMode by viewModel.pendingLevelSelectMode.collectAsStateWithLifecycle()
                 val showCharacterStudio by viewModel.showCharacterStudio.collectAsStateWithLifecycle()
                 val showTutorial by viewModel.showTutorial.collectAsStateWithLifecycle()
                 val showSettings by viewModel.showSettings.collectAsStateWithLifecycle()
@@ -176,6 +182,7 @@ class MainActivity : ComponentActivity() {
                                     coopIsBot = coopSession?.room?.botJoined == true,
                                     onPauseToggle = viewModel::setPaused,
                                     onOpenSettings = viewModel::openSettings,
+                                    onSelectLevel = { levelIdx -> viewModel.start3dModeAtLevel(GameModeId.ADVENTURE, levelIdx) },
                                     onRestart = viewModel::restartLevelOne,
                                     onExitToMenu = {
                                         val roomToLeave = coopSession?.room
@@ -192,6 +199,23 @@ class MainActivity : ComponentActivity() {
                                 RaceScreen(
                                     world = viewModel.raceWorldState,
                                     hud = raceHud,
+                                    onSelectStage = { stageIdx -> viewModel.start3dModeAtLevel(GameModeId.RACE, stageIdx) },
+                                    onExitToMenu = { viewModel.exitToMainMenu() }
+                                )
+                            }
+                            AppScreen.FLIGHT -> {
+                                FlightScreen(
+                                    world = viewModel.flightWorldState,
+                                    hud = flightHud,
+                                    onSelectSector = { secIdx -> viewModel.start3dModeAtLevel(GameModeId.FLIGHT, secIdx) },
+                                    onExitToMenu = { viewModel.exitToMainMenu() }
+                                )
+                            }
+                            AppScreen.MARBLE -> {
+                                MarbleScreen(
+                                    world = viewModel.marbleWorldState,
+                                    hud = marbleHud,
+                                    onSelectCourse = { cIdx -> viewModel.start3dModeAtLevel(GameModeId.MARBLE, cIdx) },
                                     onExitToMenu = { viewModel.exitToMainMenu() }
                                 )
                             }
@@ -252,6 +276,16 @@ class MainActivity : ComponentActivity() {
                             limitMinutes = settings.dailyLimitMinutes,
                             onRequestExtraTimeParentGate = viewModel::requestExtendPlaytimeParentGate,
                             onExitToMenu = { viewModel.exitToMainMenu() }
+                        )
+                    }
+
+                    val levelMode = pendingLevelSelectMode
+                    if (levelMode != null) {
+                        LevelSelectDialog(
+                            mode = levelMode,
+                            settings = settings,
+                            onSelectLevel = { levelIdx -> viewModel.start3dModeAtLevel(levelMode, levelIdx) },
+                            onDismiss = viewModel::dismissLevelSelect
                         )
                     }
 

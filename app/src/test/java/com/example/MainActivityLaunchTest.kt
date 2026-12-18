@@ -34,6 +34,15 @@ class MainActivityLaunchTest {
 
         composeRule.onNodeWithTag("explorer_studio_card").assertExists()
         composeRule.onNodeWithTag("mode_card_adventure").assertExists()
+        composeRule.onNodeWithTag("mode_card_flight").performScrollTo().assertExists().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("level_select_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("level_play_1").assertExists()
+        composeRule.onNodeWithTag("level_play_2").assertExists()
+        composeRule.onNodeWithTag("level_play_3").assertExists()
+        composeRule.onNodeWithTag("level_select_close_button").performClick()
+        composeRule.waitForIdle()
+
         composeRule.onNodeWithTag("settings_button").performScrollTo().performClick()
         composeRule.waitForIdle()
 

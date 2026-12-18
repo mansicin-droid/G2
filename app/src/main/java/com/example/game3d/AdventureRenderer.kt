@@ -37,6 +37,8 @@ class AdventureRenderer(
     private lateinit var discMesh: Mesh
     private lateinit var faceDiscMesh: Mesh
     private lateinit var rainbowSlideMesh: Mesh
+    private lateinit var smileArcMesh: Mesh
+    private lateinit var crystalMesh: Mesh
 
     // Dynamic on-device face texture (never uploaded to cloud)
     private var customFaceTex = 0
@@ -119,6 +121,8 @@ class AdventureRenderer(
         discMesh = MeshFactory.createDisc(24)
         faceDiscMesh = MeshFactory.createVerticalFaceDisc(24)
         rainbowSlideMesh = MeshFactory.createRainbowSlideMesh()
+        smileArcMesh = MeshFactory.createSmileArcMesh()
+        crystalMesh = MeshFactory.createCrystalMesh()
 
         initShadowFbo()
         lastFrameNs = System.nanoTime()
@@ -265,6 +269,7 @@ class AdventureRenderer(
     }
 
     private fun drawSkyDome() {
+        val lvl = world.activeLevel
         GLES20.glDepthMask(false)
         GLES20.glDisable(GLES20.GL_CULL_FACE)
         GLES20.glUseProgram(skyDomeShader.programId)
@@ -273,18 +278,25 @@ class AdventureRenderer(
         GLES20.glUniformMatrix4fv(skyDomeShader.uMvpMatrix, 1, false, mvpMatrix, 0)
         GLES20.glUniform3f(skyDomeShader.uSunDir, sunDirX, sunDirY, sunDirZ)
         GLES20.glUniform1f(skyDomeShader.uTime, world.worldTime)
+        skyDomeShader.applySkyPalette(
+            lvl.skyHorizon[0], lvl.skyHorizon[1], lvl.skyHorizon[2],
+            lvl.skyMid[0], lvl.skyMid[1], lvl.skyMid[2],
+            lvl.skyZenith[0], lvl.skyZenith[1], lvl.skyZenith[2],
+            lvl.starIntensity
+        )
         skyDomeMesh.draw(skyDomeShader.aPosition)
         GLES20.glEnable(GLES20.GL_CULL_FACE)
         GLES20.glDepthMask(true)
     }
 
     private fun beginWorldPass(useShadows: Boolean) {
+        val lvl = world.activeLevel
         GLES20.glUseProgram(worldShader.programId)
         GLES20.glUniformMatrix4fv(worldShader.uLightVpMatrix, 1, false, lightVpMatrix, 0)
         GLES20.glUniform1f(worldShader.uUseShadows, if (useShadows) 1f else 0f)
         GLES20.glUniform3f(worldShader.uLightDir, sunDirX, sunDirY, sunDirZ)
         GLES20.glUniform3f(worldShader.uCameraPos, world.camPos.x, world.camPos.y, world.camPos.z)
-        GLES20.glUniform3f(worldShader.uFogColor, 0.72f, 0.90f, 1.0f)
+        GLES20.glUniform3f(worldShader.uFogColor, lvl.fogColor[0], lvl.fogColor[1], lvl.fogColor[2])
         GLES20.glUniform1f(worldShader.uFogDensity, 0.0085f)
 
         GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
@@ -320,35 +332,50 @@ class AdventureRenderer(
     }
 
     private fun drawWorldGeometry(shadowPass: Boolean) {
+        val lvl = world.activeLevel
+        val gTint = lvl.islandGrassTint
+        val rTint = lvl.islandRockTint
+        val lTint = lvl.treeLeafTint
+
         // Distant atmospheric background islands (skip in shadow pass)
         if (!shadowPass) {
             for (di in distantIslands) {
                 Math3D.setTransform(modelMatrix, di.x, di.y, di.z, sx = di.w, sy = di.h, sz = di.w)
-                drawMesh(islandTopMesh, textures.grassTex, 0.85f, 0.96f, 0.94f, 0.04f, false)
-                drawMesh(islandUnderMesh, textures.rockTex, 0.82f, 0.88f, 0.96f, 0.02f, false)
+                drawMesh(islandTopMesh, textures.grassTex, gTint[0] * 0.85f, gTint[1] * 0.96f, gTint[2] * 0.94f, 0.04f, false)
+                drawMesh(islandUnderMesh, textures.rockTex, rTint[0] * 0.82f, rTint[1] * 0.88f, rTint[2] * 0.96f, 0.02f, false)
             }
         }
 
-        // 1. Organic Floating Islands (rounded lush grassy cap + tapered cliff spire)
-        for (isl in LevelOneData.islands) {
+        // 1. Organic Floating Islands (rounded cap + tapered cliff spire)
+        for (isl in lvl.islands) {
             Math3D.setTransform(modelMatrix, isl.x, isl.topY, isl.z, sx = isl.width, sy = isl.thickness, sz = isl.depth)
-            drawMesh(islandTopMesh, textures.grassTex, 1f, 1f, 1f, 0.08f, shadowPass)
-            drawMesh(islandUnderMesh, textures.rockTex, 1f, 1f, 1f, 0.06f, shadowPass)
+            drawMesh(islandTopMesh, textures.grassTex, gTint[0], gTint[1], gTint[2], 0.12f, shadowPass)
+            drawMesh(islandUnderMesh, textures.rockTex, rTint[0], rTint[1], rTint[2], 0.06f, shadowPass)
+
+            if (!shadowPass && lvl.id > 1) {
+                val cR = if (lvl.id == 2) 0.45f else 0.78f
+                val cG = if (lvl.id == 2) 0.92f else 0.48f
+                val cB = 1.0f
+                Math3D.setTransform(modelMatrix, isl.x - isl.width * 0.34f, isl.topY, isl.z + isl.depth * 0.25f, rotZDeg = 12f, sx = 0.85f, sy = 1.35f, sz = 0.85f)
+                drawMesh(crystalMesh, textures.metalTex, cR, cG, cB, 0.78f, false)
+                Math3D.setTransform(modelMatrix, isl.x + isl.width * 0.34f, isl.topY, isl.z - isl.depth * 0.25f, rotZDeg = -14f, sx = 0.70f, sy = 1.10f, sz = 0.70f)
+                drawMesh(crystalMesh, textures.metalTex, cR, cG, cB, 0.78f, false)
+            }
         }
 
         // 2. Moving Wooden Sky-Bridge Platforms
-        for (i in LevelOneData.movingPlatforms.indices) {
-            val mp = LevelOneData.movingPlatforms[i]
+        for (i in lvl.movingPlatforms.indices) {
+            val mp = lvl.movingPlatforms[i]
             val pos = world.movingPositions[i]
             Math3D.setTransform(modelMatrix, pos.x, pos.y - mp.thickness * 0.45f, pos.z, sx = mp.width, sy = mp.thickness * 0.85f, sz = mp.depth)
-            drawMesh(unitBoxMesh, textures.woodTex, 1f, 1f, 1f, 0.16f, shadowPass)
+            drawMesh(unitBoxMesh, textures.woodTex, gTint[0], gTint[1], gTint[2], 0.18f, shadowPass)
             // Golden corner trims
             Math3D.setTransform(modelMatrix, pos.x, pos.y - 0.04f, pos.z, sx = mp.width * 1.02f, sy = 0.12f, sz = mp.depth * 0.22f)
             drawMesh(unitBoxMesh, textures.whiteTex, 1.0f, 0.82f, 0.25f, 0.42f, shadowPass)
         }
 
         // 3. Rainbow Slide with White Safety Rails
-        for (sl in LevelOneData.slides) {
+        for (sl in lvl.slides) {
             val midY = (sl.startY + sl.endY) * 0.5f
             val midZ = (sl.startZ + sl.endZ) * 0.5f
             val height = sl.startY - sl.endY
@@ -358,8 +385,8 @@ class AdventureRenderer(
         }
 
         // 4. Stylized Multi-Tier Trees
-        for (i in LevelOneData.trees.indices) {
-            val tree = LevelOneData.trees[i]
+        for (i in lvl.trees.indices) {
+            val tree = lvl.trees[i]
             val s = tree.scale
             val sway = sin(world.worldTime * 1.6f + i) * 1.8f
             // Trunk
@@ -367,24 +394,22 @@ class AdventureRenderer(
             drawMesh(cylinderMesh, textures.woodTex, 0.72f, 0.52f, 0.38f, 0.08f, shadowPass)
 
             if (i % 2 == 0) {
-                // Lush layered pine tree with leaf foliage texture
                 Math3D.setTransform(modelMatrix, tree.x, tree.y + 1.95f * s, tree.z, rotZDeg = sway, sx = 2.0f * s, sy = 1.5f * s, sz = 2.0f * s)
-                drawMesh(coneMesh, textures.leafTex, 0.18f, 0.78f, 0.36f, 0.14f, shadowPass)
+                drawMesh(coneMesh, textures.leafTex, lTint[0] * 0.85f, lTint[1] * 0.90f, lTint[2] * 0.95f, 0.14f, shadowPass)
                 Math3D.setTransform(modelMatrix, tree.x, tree.y + 2.75f * s, tree.z, rotZDeg = sway * 1.2f, sx = 1.5f * s, sy = 1.3f * s, sz = 1.5f * s)
-                drawMesh(coneMesh, textures.leafTex, 0.28f, 0.90f, 0.44f, 0.16f, shadowPass)
+                drawMesh(coneMesh, textures.leafTex, lTint[0], lTint[1], lTint[2], 0.16f, shadowPass)
             } else {
-                // Puffy triple-crown leafy tree with leaf foliage texture
                 Math3D.setTransform(modelMatrix, tree.x, tree.y + 2.15f * s, tree.z, rotZDeg = sway, sx = 1.95f * s, sy = 1.65f * s, sz = 1.95f * s)
-                drawMesh(smoothSphereMesh, textures.leafTex, 0.20f, 0.82f, 0.34f, 0.14f, shadowPass)
+                drawMesh(smoothSphereMesh, textures.leafTex, lTint[0] * 0.90f, lTint[1] * 0.92f, lTint[2] * 0.95f, 0.14f, shadowPass)
                 Math3D.setTransform(modelMatrix, tree.x + 0.48f * s, tree.y + 2.65f * s, tree.z - 0.25f * s, sx = 1.35f * s, sy = 1.25f * s, sz = 1.35f * s)
-                drawMesh(smoothSphereMesh, textures.leafTex, 0.30f, 0.92f, 0.40f, 0.16f, shadowPass)
+                drawMesh(smoothSphereMesh, textures.leafTex, lTint[0], lTint[1], lTint[2], 0.16f, shadowPass)
                 Math3D.setTransform(modelMatrix, tree.x - 0.45f * s, tree.y + 2.50f * s, tree.z + 0.30f * s, sx = 1.20f * s, sy = 1.15f * s, sz = 1.20f * s)
-                drawMesh(smoothSphereMesh, textures.leafTex, 0.24f, 0.86f, 0.38f, 0.16f, shadowPass)
+                drawMesh(smoothSphereMesh, textures.leafTex, lTint[0] * 0.95f, lTint[1] * 0.95f, lTint[2], 0.16f, shadowPass)
             }
         }
 
-        // 5. 3D Meadow Flowers
-        if (!shadowPass) {
+        // 5. 3D Meadow Flowers (Level 1)
+        if (!shadowPass && lvl.id == 1) {
             for (fl in flowers) {
                 Math3D.setTransform(modelMatrix, fl.x, fl.y + 0.16f, fl.z, sx = 0.06f, sy = 0.32f, sz = 0.06f)
                 drawMesh(cylinderMesh, textures.whiteTex, 0.20f, 0.76f, 0.28f, 0.05f, false)
@@ -397,8 +422,8 @@ class AdventureRenderer(
 
         // 6. Puffy Sky Clouds (skip in shadow pass)
         if (!shadowPass) {
-            for (i in LevelOneData.clouds.indices) {
-                val cl = LevelOneData.clouds[i]
+            for (i in lvl.clouds.indices) {
+                val cl = lvl.clouds[i]
                 val bob = sin(world.worldTime * 0.7f + i) * 0.45f
                 val s = cl.scale
                 Math3D.setTransform(modelMatrix, cl.x, cl.y + bob, cl.z, sx = s * 1.7f, sy = s * 0.85f, sz = s * 1.2f)
@@ -411,25 +436,22 @@ class AdventureRenderer(
         }
 
         // 7. Detailed Mushroom Trampolines with Spring Collar
-        for (i in LevelOneData.trampolines.indices) {
-            val tr = LevelOneData.trampolines[i]
+        for (i in lvl.trampolines.indices) {
+            val tr = lvl.trampolines[i]
             val comp = world.trampolineCompress[i]
             val sy = 1.0f - comp * 0.38f
-            // Stem + spring collar
             Math3D.setTransform(modelMatrix, tr.x, tr.y + 0.20f * sy, tr.z, sx = tr.radius * 0.95f, sy = 0.40f * sy, sz = tr.radius * 0.95f)
             drawMesh(cylinderMesh, textures.whiteTex, 0.96f, 0.94f, 0.88f, 0.16f, shadowPass)
             Math3D.setTransform(modelMatrix, tr.x, tr.y + 0.22f * sy, tr.z, sx = tr.radius * 1.15f, sy = 0.35f * sy, sz = tr.radius * 1.15f)
             drawMesh(torusMesh, textures.whiteTex, 1.0f, 0.82f, 0.20f, 0.45f, shadowPass)
-            // Smooth rounded spotted toadstool mushroom cap
             Math3D.setTransform(modelMatrix, tr.x, tr.y + 0.44f * sy, tr.z, sx = tr.radius * 2.15f, sy = 0.42f * sy, sz = tr.radius * 2.15f)
             drawMesh(smoothSphereMesh, textures.mushroomTex, 1.0f, 1.0f, 1.0f, 0.38f, shadowPass)
-            // Center golden star target ring
             Math3D.setTransform(modelMatrix, tr.x, tr.y + 0.62f * sy, tr.z, sx = tr.radius * 0.95f, sy = 0.24f * sy, sz = tr.radius * 0.95f)
             drawMesh(torusMesh, textures.metalTex, 1.0f, 0.95f, 0.45f, 0.48f, shadowPass)
         }
 
         // 8. Checkpoint Flags
-        for (cp in LevelOneData.checkpoints) {
+        for (cp in lvl.checkpoints) {
             Math3D.setTransform(modelMatrix, cp.x, cp.y + 1.25f, cp.z, sx = 0.14f, sy = 2.5f, sz = 0.14f)
             drawMesh(cylinderMesh, textures.whiteTex, 0.92f, 0.95f, 1.0f, 0.45f, shadowPass)
             Math3D.setTransform(modelMatrix, cp.x, cp.y + 2.55f, cp.z, sx = 0.28f, sy = 0.28f, sz = 0.28f)
@@ -454,9 +476,9 @@ class AdventureRenderer(
         drawGoalGate(shadowPass)
 
         // 10. Collectibles (Beveled 3D Stars & Halo Rings)
-        for (i in LevelOneData.bigStars.indices) {
+        for (i in lvl.bigStars.indices) {
             if (!world.collectedBigStars[i]) {
-                val st = LevelOneData.bigStars[i]
+                val st = lvl.bigStars[i]
                 val bob = sin(world.worldTime * 3.0f + i) * 0.22f
                 val spin = (world.worldTime * 95f + i * 45f) % 360f
                 Math3D.setTransform(modelMatrix, st.x, st.y + bob, st.z, rotYDeg = spin, sx = 1.25f, sy = 1.25f, sz = 1.25f)
@@ -467,9 +489,9 @@ class AdventureRenderer(
                 }
             }
         }
-        for (i in LevelOneData.starShards.indices) {
+        for (i in lvl.starShards.indices) {
             if (!world.collectedShards[i]) {
-                val sh = LevelOneData.starShards[i]
+                val sh = lvl.starShards[i]
                 val bob = sin(world.worldTime * 3.8f + i * 0.6f) * 0.14f
                 val spin = (world.worldTime * 130f + i * 30f) % 360f
                 Math3D.setTransform(modelMatrix, sh.x, sh.y + bob, sh.z, rotYDeg = spin, sx = 0.52f, sy = 0.52f, sz = 0.52f)
@@ -479,9 +501,9 @@ class AdventureRenderer(
 
         // Hidden Galaxy Relics (revealed brightly when Pet Companion is equipped)
         val hasPet = world.selectedPet != com.example.data.PetCompanion.NONE
-        for (i in LevelOneData.hiddenRelics.indices) {
+        for (i in lvl.hiddenRelics.indices) {
             if (!world.collectedHiddenRelics[i]) {
-                val rel = LevelOneData.hiddenRelics[i]
+                val rel = lvl.hiddenRelics[i]
                 val bob = sin(world.worldTime * 3.2f + i * 1.1f) * 0.20f
                 val spin = (world.worldTime * 110f + i * 60f) % 360f
                 Math3D.setTransform(modelMatrix, rel.x, rel.y + bob, rel.z, rotYDeg = spin, sx = 0.68f, sy = 0.68f, sz = 0.68f)
@@ -509,7 +531,7 @@ class AdventureRenderer(
     }
 
     private fun drawGoalGate(shadowPass: Boolean) {
-        val g = LevelOneData.goalGatePos
+        val g = world.activeLevel.goalGatePos
         // Stone pedestals
         Math3D.setTransform(modelMatrix, g.x - 1.95f, g.y + 0.35f, g.z, sx = 0.95f, sy = 0.70f, sz = 0.95f)
         drawMesh(unitBoxMesh, textures.rockTex, 1.0f, 0.98f, 0.95f, 0.12f, shadowPass)
@@ -529,341 +551,98 @@ class AdventureRenderer(
     }
 
     private fun drawExplorerCharacter(shadowPass: Boolean, outlinePass: Boolean) {
-        val px = world.playerPos.x
-        val py = world.playerPos.y
-        val pz = world.playerPos.z
-        val yaw = world.playerYawDeg
-        val sx = world.scaleX
-        val sy = world.scaleY
-        val sz = world.scaleZ
-
-        val swing = sin(world.runPhase) * 30f
-        val rad = yaw * Math3D.DEG_TO_RAD
-        val fwdX = sin(rad)
-        val fwdZ = cos(rad)
-        val rightX = cos(rad)
-        val rightZ = -sin(rad)
-
-        fun emitPart(mesh: Mesh, r: Float, g: Float, b: Float, spec: Float = 0.22f) {
-            if (outlinePass) {
-                Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
-                GLES20.glUniformMatrix4fv(outlineShader.uMvpMatrix, 1, false, mvpMatrix, 0)
-                mesh.draw(outlineShader.aPosition, outlineShader.aNormal)
-            } else {
-                drawMesh(mesh, textures.whiteTex, r, g, b, spec, shadowPass)
-            }
-        }
-
-        // Boots + Legs (capsule legs + rounded shoes)
-        for (side in -1..1 step 2) {
-            val sideF = side.toFloat()
-            val legSwing = swing * sideF
-            Math3D.setTransform(
-                modelMatrix,
-                px + rightX * 0.15f * sideF, py + 0.34f * sy, pz + rightZ * 0.15f * sideF,
-                rotYDeg = yaw, rotXDeg = legSwing,
-                sx = 0.34f * sx, sy = 0.42f * sy, sz = 0.34f * sz
-            )
-            emitPart(capsuleMesh, 0.16f, 0.34f, 0.72f)
-
-            val footOffset = sin(legSwing * Math3D.DEG_TO_RAD) * 0.14f
-            Math3D.setTransform(
-                modelMatrix,
-                px + rightX * 0.15f * sideF + fwdX * (0.04f + footOffset),
-                py + 0.11f * sy,
-                pz + rightZ * 0.15f * sideF + fwdZ * (0.04f + footOffset),
-                rotYDeg = yaw,
-                sx = 0.23f * sx, sy = 0.20f * sy, sz = 0.32f * sz
-            )
-            emitPart(smoothSphereMesh, 1.0f, 0.45f, 0.16f, 0.32f)
-        }
-
-        val outfit = world.selectedOutfit
-        val isElif = world.selectedCharacter == com.example.data.ExplorerCharacter.ELIF
-        val hat = world.selectedHat
-
-        // Rounded Tunic Torso + Belt (uses selected outfit colors)
-        Math3D.setTransform(
-            modelMatrix,
-            px, py + 0.72f * sy, pz,
-            rotYDeg = yaw,
-            sx = 0.86f * sx, sy = 0.64f * sy, sz = 0.66f * sz
+        KidCharacterRenderer3D.drawKidExplorer(
+            px = world.playerPos.x,
+            py = world.playerPos.y,
+            pz = world.playerPos.z,
+            yawDeg = world.playerYawDeg,
+            runPhase = world.runPhase,
+            worldTime = world.worldTime,
+            scaleX = world.scaleX,
+            scaleY = world.scaleY,
+            scaleZ = world.scaleZ,
+            heroScale = 1.0f,
+            character = world.selectedCharacter,
+            outfit = world.selectedOutfit,
+            hat = world.selectedHat,
+            customFaceTex = customFaceTex,
+            shadowPass = shadowPass,
+            outlinePass = outlinePass,
+            modelMatrix = modelMatrix,
+            mvpMatrix = mvpMatrix,
+            vpMatrix = vpMatrix,
+            outlineShader = outlineShader,
+            textures = textures,
+            smoothSphereMesh = smoothSphereMesh,
+            capsuleMesh = capsuleMesh,
+            cylinderMesh = cylinderMesh,
+            torusMesh = torusMesh,
+            starMesh = starMesh,
+            unitBoxMesh = unitBoxMesh,
+            smileArcMesh = smileArcMesh,
+            faceDiscMesh = faceDiscMesh,
+            drawMesh = { m, tex, r, g, b, spec -> drawMesh(m, tex, r, g, b, spec, shadowPass) }
         )
-        emitPart(capsuleMesh, outfit.glR, outfit.glG, outfit.glB, 0.24f)
-
-        if (!outlinePass && !shadowPass) {
-            Math3D.setTransform(
-                modelMatrix,
-                px, py + 0.56f * sy, pz,
-                rotYDeg = yaw,
-                sx = 0.48f * sx, sy = 0.10f * sy, sz = 0.36f * sz
-            )
-            emitPart(cylinderMesh, 1.0f, 0.80f, 0.20f, 0.48f)
-        }
-
-        // Explorer Backpack & Twin Thrusters
-        Math3D.setTransform(
-            modelMatrix,
-            px - fwdX * 0.23f, py + 0.76f * sy, pz - fwdZ * 0.23f,
-            rotYDeg = yaw,
-            sx = 0.36f * sx, sy = 0.42f * sy, sz = 0.22f * sz
-        )
-        emitPart(smoothSphereMesh, 1.0f, 0.36f, 0.28f, 0.28f)
-
-        // Fluttering Cape!
-        val capeFlutter = -22f - sin(world.worldTime * 8f + world.runPhase) * 8f
-        Math3D.setTransform(
-            modelMatrix,
-            px - fwdX * 0.24f, py + 0.62f * sy, pz - fwdZ * 0.24f,
-            rotYDeg = yaw, rotXDeg = capeFlutter,
-            sx = 0.50f * sx, sy = 0.56f * sy, sz = 0.06f * sz
-        )
-        emitPart(unitBoxMesh, if (isElif) 0.96f else outfit.glR * 0.9f, if (isElif) 0.32f else 0.26f, if (isElif) 0.72f else 0.32f, 0.16f)
-
-        // Capsule Arms + Gloved Hands
-        for (side in -1..1 step 2) {
-            val sideF = side.toFloat()
-            val armSwing = -swing * 0.85f * sideF
-            Math3D.setTransform(
-                modelMatrix,
-                px + rightX * 0.34f * sideF, py + 0.72f * sy, pz + rightZ * 0.34f * sideF,
-                rotYDeg = yaw, rotXDeg = armSwing,
-                sx = 0.26f * sx, sy = 0.40f * sy, sz = 0.26f * sz
-            )
-            emitPart(capsuleMesh, (outfit.glR + 0.12f).coerceAtMost(1f), (outfit.glG + 0.10f).coerceAtMost(1f), (outfit.glB + 0.10f).coerceAtMost(1f))
-
-            val handFwd = sin(armSwing * Math3D.DEG_TO_RAD) * 0.16f
-            Math3D.setTransform(
-                modelMatrix,
-                px + rightX * 0.36f * sideF + fwdX * handFwd,
-                py + 0.50f * sy,
-                pz + rightZ * 0.36f * sideF + fwdZ * handFwd,
-                rotYDeg = yaw,
-                sx = 0.18f * sx, sy = 0.18f * sy, sz = 0.18f * sz
-            )
-            emitPart(smoothSphereMesh, 1.0f, 0.94f, 0.86f)
-        }
-
-        // Sculpted Rounded Head
-        Math3D.setTransform(
-            modelMatrix,
-            px, py + 1.28f * sy, pz,
-            rotYDeg = yaw,
-            sx = 0.66f * sx, sy = 0.62f * sy, sz = 0.64f * sz
-        )
-        emitPart(smoothSphereMesh, 1.0f, 0.84f, 0.72f, 0.16f)
-
-        val isMina = world.selectedCharacter == com.example.data.ExplorerCharacter.MINA
-        val isAtlas = world.selectedCharacter == com.example.data.ExplorerCharacter.ATLAS
-
-        // Elif / Mina twin side hair buns
-        if (isElif || isMina) {
-            for (side in -1..1 step 2) {
-                val sf = side.toFloat()
-                Math3D.setTransform(
-                    modelMatrix,
-                    px - fwdX * 0.10f + rightX * 0.33f * sf,
-                    py + 1.26f * sy,
-                    pz - fwdZ * 0.10f + rightZ * 0.33f * sf,
-                    rotYDeg = yaw,
-                    sx = 0.24f * sx, sy = 0.26f * sy, sz = 0.24f * sz
-                )
-                emitPart(
-                    smoothSphereMesh,
-                    if (isMina) 0.48f else 0.32f,
-                    if (isMina) 0.24f else 0.18f,
-                    if (isMina) 0.62f else 0.12f,
-                    0.14f
-                )
-            }
-        }
-        // Atlas pilot visor band
-        if (isAtlas && !outlinePass && !shadowPass) {
-            Math3D.setTransform(
-                modelMatrix,
-                px + fwdX * 0.28f, py + 1.28f * sy, pz + fwdZ * 0.28f,
-                rotYDeg = yaw,
-                sx = 0.46f * sx, sy = 0.14f * sy, sz = 0.14f * sz
-            )
-            emitPart(smoothSphereMesh, 0.16f, 0.88f, 1.0f, 0.72f)
-        }
-
-        // Selected Hat
-        when (hat) {
-            com.example.data.ExplorerHat.EXPLORER_CAP -> {
-                Math3D.setTransform(
-                    modelMatrix,
-                    px - fwdX * 0.02f, py + 1.44f * sy, pz - fwdZ * 0.02f,
-                    rotYDeg = yaw,
-                    sx = 0.68f * sx, sy = 0.38f * sy, sz = 0.68f * sz
-                )
-                emitPart(smoothSphereMesh, 1.0f, 0.76f, 0.14f, 0.32f)
-
-                Math3D.setTransform(
-                    modelMatrix,
-                    px + fwdX * 0.20f, py + 1.39f * sy, pz + fwdZ * 0.20f,
-                    rotYDeg = yaw, rotXDeg = -8f,
-                    sx = 0.54f * sx, sy = 0.08f * sy, sz = 0.42f * sz
-                )
-                emitPart(smoothSphereMesh, 0.98f, 0.64f, 0.10f, 0.28f)
-            }
-            com.example.data.ExplorerHat.STAR_CROWN -> {
-                Math3D.setTransform(
-                    modelMatrix,
-                    px, py + 1.54f * sy, pz,
-                    rotYDeg = yaw,
-                    sx = 0.54f * sx, sy = 0.32f * sy, sz = 0.54f * sz
-                )
-                emitPart(torusMesh, 1.0f, 0.86f, 0.18f, 0.60f)
-                Math3D.setTransform(
-                    modelMatrix,
-                    px + fwdX * 0.14f, py + 1.66f * sy, pz + fwdZ * 0.14f,
-                    rotYDeg = yaw,
-                    sx = 0.32f * sx, sy = 0.32f * sy, sz = 0.32f * sz
-                )
-                emitPart(starMesh, 1.0f, 0.92f, 0.30f, 0.65f)
-            }
-            com.example.data.ExplorerHat.AVIATOR -> {
-                Math3D.setTransform(
-                    modelMatrix,
-                    px, py + 1.44f * sy, pz,
-                    rotYDeg = yaw,
-                    sx = 0.68f * sx, sy = 0.40f * sy, sz = 0.68f * sz
-                )
-                emitPart(smoothSphereMesh, 0.24f, 0.62f, 0.98f, 0.38f)
-                Math3D.setTransform(
-                    modelMatrix,
-                    px + fwdX * 0.26f, py + 1.42f * sy, pz + fwdZ * 0.26f,
-                    rotYDeg = yaw,
-                    sx = 0.46f * sx, sy = 0.15f * sy, sz = 0.16f * sz
-                )
-                emitPart(smoothSphereMesh, 0.28f, 0.92f, 1.0f, 0.65f)
-            }
-            com.example.data.ExplorerHat.NONE -> {
-                Math3D.setTransform(
-                    modelMatrix,
-                    px - fwdX * 0.04f, py + 1.42f * sy, pz - fwdZ * 0.04f,
-                    rotYDeg = yaw,
-                    sx = 0.64f * sx, sy = 0.32f * sy, sz = 0.64f * sz
-                )
-                emitPart(smoothSphereMesh, 0.30f, 0.18f, 0.12f, 0.15f)
-            }
-        }
-
-        // Expressive Face Details OR On-Device Custom Face Medallion
-        if (!outlinePass && !shadowPass) {
-            if (customFaceTex != 0) {
-                Math3D.setTransform(
-                    modelMatrix,
-                    px + fwdX * 0.335f,
-                    py + 1.27f * sy,
-                    pz + fwdZ * 0.335f,
-                    rotYDeg = yaw,
-                    sx = 0.44f * sx, sy = 0.44f * sy, sz = 1f
-                )
-                drawMesh(faceDiscMesh, customFaceTex, 1f, 1f, 1f, 0.12f, false)
-            } else {
-                for (side in -1..1 step 2) {
-                    val sideF = side.toFloat()
-                    Math3D.setTransform(
-                        modelMatrix,
-                        px + fwdX * 0.28f + rightX * 0.11f * sideF,
-                        py + 1.27f * sy,
-                        pz + fwdZ * 0.28f + rightZ * 0.11f * sideF,
-                        rotYDeg = yaw,
-                        sx = 0.13f * sx, sy = 0.15f * sy, sz = 0.08f * sz
-                    )
-                    emitPart(smoothSphereMesh, 1f, 1f, 1f, 0.55f)
-
-                    Math3D.setTransform(
-                        modelMatrix,
-                        px + fwdX * 0.31f + rightX * 0.11f * sideF,
-                        py + 1.27f * sy,
-                        pz + fwdZ * 0.31f + rightZ * 0.11f * sideF,
-                        rotYDeg = yaw,
-                        sx = 0.08f * sx, sy = 0.10f * sy, sz = 0.06f * sz
-                    )
-                    emitPart(smoothSphereMesh, 0.10f, 0.14f, 0.28f, 0.65f)
-
-                    Math3D.setTransform(
-                        modelMatrix,
-                        px + fwdX * 0.25f + rightX * 0.18f * sideF,
-                        py + 1.19f * sy,
-                        pz + fwdZ * 0.25f + rightZ * 0.18f * sideF,
-                        rotYDeg = yaw,
-                        sx = 0.10f * sx, sy = 0.07f * sy, sz = 0.06f * sz
-                    )
-                    emitPart(smoothSphereMesh, 1.0f, 0.56f, 0.58f, 0.1f)
-                }
-
-                Math3D.setTransform(
-                    modelMatrix,
-                    px + fwdX * 0.32f, py + 1.21f * sy, pz + fwdZ * 0.32f,
-                    rotYDeg = yaw,
-                    sx = 0.08f * sx, sy = 0.07f * sy, sz = 0.08f * sz
-                )
-                emitPart(smoothSphereMesh, 0.98f, 0.70f, 0.58f, 0.18f)
-            }
-        }
     }
 
     private fun drawPetCompanion(shadowPass: Boolean, outlinePass: Boolean) {
-        val px = world.petPos.x
-        val py = world.petPos.y
-        val pz = world.petPos.z
-        val yaw = world.petYawDeg
-        val rad = yaw * Math3D.DEG_TO_RAD
-        val fwdX = sin(rad)
-        val fwdZ = cos(rad)
-        val rightX = cos(rad)
-        val rightZ = -sin(rad)
-
-        fun emitPart(mesh: Mesh, r: Float, g: Float, b: Float, spec: Float = 0.35f) {
-            if (outlinePass) {
-                Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
-                GLES20.glUniformMatrix4fv(outlineShader.uMvpMatrix, 1, false, mvpMatrix, 0)
-                mesh.draw(outlineShader.aPosition, outlineShader.aNormal)
-            } else {
-                drawMesh(mesh, textures.whiteTex, r, g, b, spec, shadowPass)
-            }
-        }
-
-        if (world.selectedPet == com.example.data.PetCompanion.ROBOT_CAT) {
-            // Sleek Robot Cat (metallic sky-white & cyan visor)
-            Math3D.setTransform(modelMatrix, px, py, pz, rotYDeg = yaw, sx = 0.44f, sy = 0.36f, sz = 0.56f)
-            emitPart(smoothSphereMesh, 0.90f, 0.95f, 1.0f, 0.55f)
-            Math3D.setTransform(modelMatrix, px + fwdX * 0.22f, py + 0.24f, pz + fwdZ * 0.22f, rotYDeg = yaw, sx = 0.38f, sy = 0.36f, sz = 0.38f)
-            emitPart(smoothSphereMesh, 0.94f, 0.97f, 1.0f, 0.55f)
-            for (side in -1..1 step 2) {
-                val sf = side.toFloat()
-                Math3D.setTransform(modelMatrix, px + fwdX * 0.20f + rightX * 0.12f * sf, py + 0.44f, pz + fwdZ * 0.20f + rightZ * 0.12f * sf, rotYDeg = yaw, sx = 0.14f, sy = 0.18f, sz = 0.14f)
-                emitPart(coneMesh, 0.22f, 0.84f, 1.0f, 0.6f)
-            }
-            if (!outlinePass && !shadowPass) {
-                Math3D.setTransform(modelMatrix, px + fwdX * 0.36f, py + 0.24f, pz + fwdZ * 0.36f, rotYDeg = yaw, sx = 0.28f, sy = 0.12f, sz = 0.10f)
-                emitPart(smoothSphereMesh, 0.12f, 0.96f, 0.92f, 0.75f)
-            }
-            val tailWag = sin(world.worldTime * 7f) * 28f
-            Math3D.setTransform(modelMatrix, px - fwdX * 0.28f, py + 0.18f, pz - fwdZ * 0.28f, rotYDeg = yaw + tailWag, rotXDeg = -35f, sx = 0.10f, sy = 0.34f, sz = 0.10f)
-            emitPart(capsuleMesh, 0.22f, 0.84f, 1.0f, 0.5f)
-        } else {
-            // Cheerful Mini Dragon (emerald body + flapping golden wings)
-            Math3D.setTransform(modelMatrix, px, py, pz, rotYDeg = yaw, sx = 0.44f, sy = 0.36f, sz = 0.58f)
-            emitPart(smoothSphereMesh, 0.22f, 0.84f, 0.44f, 0.42f)
-            Math3D.setTransform(modelMatrix, px + fwdX * 0.24f, py + 0.22f, pz + fwdZ * 0.24f, rotYDeg = yaw, sx = 0.36f, sy = 0.32f, sz = 0.42f)
-            emitPart(smoothSphereMesh, 0.26f, 0.88f, 0.48f, 0.42f)
-            val flap = sin(world.worldTime * 11f) * 26f
-            for (side in -1..1 step 2) {
-                val sf = side.toFloat()
-                Math3D.setTransform(modelMatrix, px + rightX * 0.26f * sf, py + 0.14f, pz + rightZ * 0.26f * sf, rotYDeg = yaw, rotZDeg = flap * sf, sx = 0.42f, sy = 0.06f, sz = 0.26f)
-                emitPart(smoothSphereMesh, 1.0f, 0.76f, 0.18f, 0.48f)
-            }
-            Math3D.setTransform(modelMatrix, px - fwdX * 0.30f, py + 0.06f, pz - fwdZ * 0.30f, rotYDeg = yaw, rotXDeg = 55f, sx = 0.14f, sy = 0.38f, sz = 0.14f)
-            emitPart(coneMesh, 1.0f, 0.76f, 0.18f, 0.42f)
-        }
+        KidCharacterRenderer3D.drawPetCompanion3D(
+            px = world.petPos.x,
+            py = world.petPos.y,
+            pz = world.petPos.z,
+            yawDeg = world.petYawDeg,
+            worldTime = world.worldTime,
+            pet = world.selectedPet,
+            shadowPass = shadowPass,
+            outlinePass = outlinePass,
+            modelMatrix = modelMatrix,
+            mvpMatrix = mvpMatrix,
+            vpMatrix = vpMatrix,
+            outlineShader = outlineShader,
+            textures = textures,
+            smoothSphereMesh = smoothSphereMesh,
+            capsuleMesh = capsuleMesh,
+            coneMesh = coneMesh,
+            drawMesh = { m, _, r, g, b, spec -> drawMesh(m, textures.whiteTex, r, g, b, spec, shadowPass) }
+        )
     }
 
     private fun drawPartnerExplorer(shadowPass: Boolean, outlinePass: Boolean) {
+        if (!world.partnerIsBot) {
+            KidCharacterRenderer3D.drawKidExplorer(
+                px = world.partnerPos.x,
+                py = world.partnerPos.y,
+                pz = world.partnerPos.z,
+                yawDeg = world.partnerYawDeg,
+                runPhase = world.partnerRunPhase,
+                worldTime = world.worldTime,
+                scaleX = 1f,
+                scaleY = 1f,
+                scaleZ = 1f,
+                heroScale = 0.96f,
+                character = com.example.data.ExplorerCharacter.ELIF,
+                outfit = com.example.data.ExplorerOutfit.GALAXY,
+                hat = com.example.data.ExplorerHat.STAR_CROWN,
+                customFaceTex = 0,
+                shadowPass = shadowPass,
+                outlinePass = outlinePass,
+                modelMatrix = modelMatrix,
+                mvpMatrix = mvpMatrix,
+                vpMatrix = vpMatrix,
+                outlineShader = outlineShader,
+                textures = textures,
+                smoothSphereMesh = smoothSphereMesh,
+                capsuleMesh = capsuleMesh,
+                cylinderMesh = cylinderMesh,
+                torusMesh = torusMesh,
+                starMesh = starMesh,
+                unitBoxMesh = unitBoxMesh,
+                smileArcMesh = smileArcMesh,
+                faceDiscMesh = faceDiscMesh,
+                drawMesh = { m, tex, r, g, b, spec -> drawMesh(m, tex, r, g, b, spec, shadowPass) }
+            )
+            return
+        }
         val px = world.partnerPos.x
         val py = world.partnerPos.y
         val pz = world.partnerPos.z
@@ -874,10 +653,6 @@ class AdventureRenderer(
         val fwdZ = cos(rad)
         val rightX = cos(rad)
         val rightZ = -sin(rad)
-
-        val suitR = if (world.partnerIsBot) 0.12f else 0.56f
-        val suitG = if (world.partnerIsBot) 0.78f else 0.34f
-        val suitB = if (world.partnerIsBot) 0.86f else 0.96f
 
         fun emitPart(mesh: Mesh, r: Float, g: Float, b: Float, spec: Float = 0.28f) {
             if (outlinePass) {
@@ -893,53 +668,37 @@ class AdventureRenderer(
             val sideF = side.toFloat()
             Math3D.setTransform(
                 modelMatrix,
-                px + rightX * 0.14f * sideF, py + 0.34f, pz + rightZ * 0.14f * sideF,
+                px + rightX * 0.14f * sideF, py + 0.30f, pz + rightZ * 0.14f * sideF,
                 rotYDeg = yaw, rotXDeg = swing * sideF,
-                sx = 0.32f, sy = 0.40f, sz = 0.32f
+                sx = 0.30f, sy = 0.34f, sz = 0.30f
             )
             emitPart(capsuleMesh, 0.24f, 0.26f, 0.45f)
         }
 
-        Math3D.setTransform(modelMatrix, px, py + 0.72f, pz, rotYDeg = yaw, sx = 0.82f, sy = 0.62f, sz = 0.64f)
-        emitPart(capsuleMesh, suitR, suitG, suitB, 0.32f)
+        Math3D.setTransform(modelMatrix, px, py + 0.62f, pz, rotYDeg = yaw, sx = 0.76f, sy = 0.52f, sz = 0.60f)
+        emitPart(capsuleMesh, 0.12f, 0.78f, 0.86f, 0.32f)
 
         for (side in -1..1 step 2) {
             val sideF = side.toFloat()
             Math3D.setTransform(
                 modelMatrix,
-                px + rightX * 0.33f * sideF, py + 0.72f, pz + rightZ * 0.33f * sideF,
+                px + rightX * 0.31f * sideF, py + 0.62f, pz + rightZ * 0.31f * sideF,
                 rotYDeg = yaw, rotXDeg = -swing * 0.8f * sideF,
-                sx = 0.24f, sy = 0.38f, sz = 0.24f
+                sx = 0.22f, sy = 0.34f, sz = 0.22f
             )
-            emitPart(capsuleMesh, suitR * 1.05f, suitG * 1.05f, suitB * 1.05f)
+            emitPart(capsuleMesh, 0.18f, 0.84f, 0.92f)
         }
 
-        Math3D.setTransform(modelMatrix, px, py + 1.26f, pz, rotYDeg = yaw, sx = 0.64f, sy = 0.60f, sz = 0.62f)
-        emitPart(
-            smoothSphereMesh,
-            if (world.partnerIsBot) 0.84f else 1.0f,
-            if (world.partnerIsBot) 0.92f else 0.84f,
-            if (world.partnerIsBot) 0.98f else 0.72f
-        )
+        Math3D.setTransform(modelMatrix, px, py + 1.14f, pz, rotYDeg = yaw, sx = 0.74f, sy = 0.66f, sz = 0.70f)
+        emitPart(smoothSphereMesh, 0.88f, 0.94f, 1.0f)
 
-        if (world.partnerIsBot) {
-            // Glowing Bot Antenna + Visor
-            Math3D.setTransform(modelMatrix, px, py + 1.62f, pz, sx = 0.08f, sy = 0.34f, sz = 0.08f)
-            emitPart(cylinderMesh, 0.45f, 0.55f, 0.68f)
-            Math3D.setTransform(modelMatrix, px, py + 1.82f, pz, sx = 0.18f, sy = 0.18f, sz = 0.18f)
-            emitPart(smoothSphereMesh, 1.0f, 0.85f, 0.20f, 0.70f)
-            if (!outlinePass && !shadowPass) {
-                Math3D.setTransform(modelMatrix, px + fwdX * 0.26f, py + 1.27f, pz + fwdZ * 0.26f, rotYDeg = yaw, sx = 0.44f, sy = 0.16f, sz = 0.14f)
-                emitPart(smoothSphereMesh, 0.10f, 0.95f, 1.0f, 0.75f)
-            }
-        } else if (!outlinePass && !shadowPass) {
-            Math3D.setTransform(modelMatrix, px, py + 1.42f, pz, rotYDeg = yaw, sx = 0.66f, sy = 0.36f, sz = 0.66f)
-            emitPart(smoothSphereMesh, 0.56f, 0.34f, 0.96f)
-            for (side in -1..1 step 2) {
-                val sf = side.toFloat()
-                Math3D.setTransform(modelMatrix, px + fwdX * 0.28f + rightX * 0.11f * sf, py + 1.26f, pz + fwdZ * 0.28f + rightZ * 0.11f * sf, rotYDeg = yaw, sx = 0.10f, sy = 0.12f, sz = 0.07f)
-                emitPart(smoothSphereMesh, 0.12f, 0.16f, 0.30f)
-            }
+        Math3D.setTransform(modelMatrix, px, py + 1.54f, pz, sx = 0.08f, sy = 0.32f, sz = 0.08f)
+        emitPart(cylinderMesh, 0.45f, 0.55f, 0.68f)
+        Math3D.setTransform(modelMatrix, px, py + 1.72f, pz, sx = 0.18f, sy = 0.18f, sz = 0.18f)
+        emitPart(smoothSphereMesh, 1.0f, 0.85f, 0.20f, 0.70f)
+        if (!outlinePass && !shadowPass) {
+            Math3D.setTransform(modelMatrix, px + fwdX * 0.32f, py + 1.15f, pz + fwdZ * 0.32f, rotYDeg = yaw, sx = 0.48f, sy = 0.18f, sz = 0.14f)
+            emitPart(smoothSphereMesh, 0.10f, 0.95f, 1.0f, 0.75f)
         }
     }
 
@@ -956,9 +715,9 @@ class AdventureRenderer(
             drawPartnerExplorer(shadowPass = false, outlinePass = true)
         }
         // Subtle toon outlines on Big Stars & Trampoline Caps for strong Nintendo Switch readability
-        for (i in LevelOneData.bigStars.indices) {
+        for (i in world.activeLevel.bigStars.indices) {
             if (!world.collectedBigStars[i]) {
-                val st = LevelOneData.bigStars[i]
+                val st = world.activeLevel.bigStars[i]
                 val bob = sin(world.worldTime * 3.0f + i) * 0.22f
                 val spin = (world.worldTime * 95f + i * 45f) % 360f
                 Math3D.setTransform(modelMatrix, st.x, st.y + bob, st.z, rotYDeg = spin, sx = 1.25f, sy = 1.25f, sz = 1.25f)
@@ -967,8 +726,8 @@ class AdventureRenderer(
                 starMesh.draw(outlineShader.aPosition, outlineShader.aNormal)
             }
         }
-        for (i in LevelOneData.trampolines.indices) {
-            val tr = LevelOneData.trampolines[i]
+        for (i in world.activeLevel.trampolines.indices) {
+            val tr = world.activeLevel.trampolines[i]
             val comp = world.trampolineCompress[i]
             val sy = 1.0f - comp * 0.38f
             Math3D.setTransform(modelMatrix, tr.x, tr.y + 0.44f * sy, tr.z, sx = tr.radius * 2.15f, sy = 0.42f * sy, sz = tr.radius * 2.15f)
@@ -983,7 +742,7 @@ class AdventureRenderer(
         GLES20.glDisable(GLES20.GL_CULL_FACE)
         GLES20.glUseProgram(grassShader.programId)
         GLES20.glUniform1f(grassShader.uTime, world.worldTime)
-        for (gt in LevelOneData.grassTufts) {
+        for (gt in world.activeLevel.grassTufts) {
             Math3D.setTransform(modelMatrix, gt.x, gt.y, gt.z, sx = gt.scale, sy = gt.scale, sz = gt.scale)
             Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
             GLES20.glUniformMatrix4fv(grassShader.uMvpMatrix, 1, false, mvpMatrix, 0)
@@ -1003,7 +762,7 @@ class AdventureRenderer(
         GLES20.glUniform1f(waveShader.uTime, world.worldTime)
         GLES20.glUniform1f(waveShader.uWaveAmp, if (world.lowGraphics) 0.0f else 0.05f)
         GLES20.glUniform4f(waveShader.uTint, 1f, 1f, 1f, 0.88f)
-        for (pond in LevelOneData.waterPonds) {
+        for (pond in world.activeLevel.waterPonds) {
             Math3D.setTransform(modelMatrix, pond.x, pond.y, pond.z, sx = pond.width, sy = 1f, sz = pond.depth)
             Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
             GLES20.glUniformMatrix4fv(waveShader.uMvpMatrix, 1, false, mvpMatrix, 0)
@@ -1031,7 +790,7 @@ class AdventureRenderer(
 
         // Glowing Goal Portal Energy Rings & Core Disc
         run {
-            val g = LevelOneData.goalGatePos
+            val g = world.activeLevel.goalGatePos
             val pulse = 1.0f + 0.08f * sin(world.worldTime * 3.5f)
             Math3D.setTransform(modelMatrix, g.x, g.y + 2.15f, g.z, rotXDeg = 90f, sx = 3.15f * pulse, sy = 1f, sz = 3.35f * pulse)
             Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
@@ -1051,7 +810,7 @@ class AdventureRenderer(
         }
 
         // Swirling Wind Tunnel Rings
-        for (wt in LevelOneData.windTunnels) {
+        for (wt in world.activeLevel.windTunnels) {
             for (ring in 0 until 5) {
                 val frac = ((world.worldTime * 0.50f + ring * 0.20f) % 1.0f)
                 val ry = wt.baseY + frac * wt.height
@@ -1079,8 +838,8 @@ class AdventureRenderer(
 
         // Ambient Magical Sun-Motes / Fireflies drifting near islands
         if (!world.lowGraphics) {
-            for (idx in LevelOneData.bigStars.indices) {
-                val st = LevelOneData.bigStars[idx]
+            for (idx in world.activeLevel.bigStars.indices) {
+                val st = world.activeLevel.bigStars[idx]
                 for (m in 0 until 4) {
                     val phase = world.worldTime * 1.4f + idx * 1.7f + m * 1.57f
                     val mx = st.x + cos(phase) * 2.1f

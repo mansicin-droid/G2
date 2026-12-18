@@ -15,6 +15,10 @@ import com.example.data.SettingsRepository
 import com.example.face.OnDeviceFaceProcessor
 import com.example.game3d.AdventureHudState
 import com.example.game3d.AdventureWorldState
+import com.example.modes.flight.FlightHudState
+import com.example.modes.flight.FlightWorldState
+import com.example.modes.marble.MarbleHudState
+import com.example.modes.marble.MarbleWorldState
 import com.example.modes.race.RaceHudState
 import com.example.modes.race.RaceWorldState
 import com.example.social.MatchRoom
@@ -32,6 +36,8 @@ enum class AppScreen {
     MAIN_MENU,
     ADVENTURE_LEVEL_1,
     RACE,
+    FLIGHT,
+    MARBLE,
     BOXING,
     SOCCER,
     PUZZLE,
@@ -72,6 +78,9 @@ class MainViewModel @JvmOverloads constructor(
     private val _coopSession = MutableStateFlow<CoopMatchSession?>(null)
     val coopSession: StateFlow<CoopMatchSession?> = _coopSession.asStateFlow()
 
+    private val _pendingLevelSelectMode = MutableStateFlow<GameModeId?>(null)
+    val pendingLevelSelectMode: StateFlow<GameModeId?> = _pendingLevelSelectMode.asStateFlow()
+
     private val _showCharacterStudio = MutableStateFlow(false)
     val showCharacterStudio: StateFlow<Boolean> = _showCharacterStudio.asStateFlow()
 
@@ -105,8 +114,16 @@ class MainViewModel @JvmOverloads constructor(
     private val _raceHudState = MutableStateFlow(RaceHudState())
     val raceHudState: StateFlow<RaceHudState> = _raceHudState.asStateFlow()
 
+    private val _flightHudState = MutableStateFlow(FlightHudState())
+    val flightHudState: StateFlow<FlightHudState> = _flightHudState.asStateFlow()
+
+    private val _marbleHudState = MutableStateFlow(MarbleHudState())
+    val marbleHudState: StateFlow<MarbleHudState> = _marbleHudState.asStateFlow()
+
     private var adventureCompletionRecorded = false
     private var raceCompletionRecorded = false
+    private var flightCompletionRecorded = false
+    private var marbleCompletionRecorded = false
 
     val worldState: AdventureWorldState = AdventureWorldState(
         onSound = { soundEngine.playSfx(it) },
@@ -118,7 +135,7 @@ class MainViewModel @JvmOverloads constructor(
             if (hud.isCompleted && !adventureCompletionRecorded) {
                 adventureCompletionRecorded = true
                 viewModelScope.launch {
-                    repo.recordModeStars(GameModeId.ADVENTURE, hud.starsCollected)
+                    repo.recordModeLevelStars(GameModeId.ADVENTURE, hud.levelIndex, hud.starsCollected)
                     repo.checkAndCompleteDailyQuest(GameModeId.ADVENTURE)
                 }
             }
@@ -135,8 +152,42 @@ class MainViewModel @JvmOverloads constructor(
             if (hud.finished && !raceCompletionRecorded) {
                 raceCompletionRecorded = true
                 viewModelScope.launch {
-                    repo.recordModeStars(GameModeId.RACE, hud.starsEarned)
+                    repo.recordModeLevelStars(GameModeId.RACE, hud.levelIndex, hud.starsEarned)
                     repo.checkAndCompleteDailyQuest(GameModeId.RACE)
+                }
+            }
+        }
+    )
+
+    val flightWorldState: FlightWorldState = FlightWorldState(
+        onSound = { soundEngine.playSfx(it) },
+        onHapticLight = { haptics.pulseLight() },
+        onHapticBounce = { haptics.pulseBounce() },
+        onHapticVictory = { haptics.pulseVictory() },
+        onHudChanged = { hud ->
+            _flightHudState.value = hud
+            if (hud.isCompleted && !flightCompletionRecorded) {
+                flightCompletionRecorded = true
+                viewModelScope.launch {
+                    repo.recordModeLevelStars(GameModeId.FLIGHT, hud.levelIndex, hud.starsEarned)
+                    repo.checkAndCompleteDailyQuest(GameModeId.FLIGHT)
+                }
+            }
+        }
+    )
+
+    val marbleWorldState: MarbleWorldState = MarbleWorldState(
+        onSound = { soundEngine.playSfx(it) },
+        onHapticLight = { haptics.pulseLight() },
+        onHapticBounce = { haptics.pulseBounce() },
+        onHapticVictory = { haptics.pulseVictory() },
+        onHudChanged = { hud ->
+            _marbleHudState.value = hud
+            if (hud.isCompleted && !marbleCompletionRecorded) {
+                marbleCompletionRecorded = true
+                viewModelScope.launch {
+                    repo.recordModeLevelStars(GameModeId.MARBLE, hud.levelIndex, hud.starsEarned)
+                    repo.checkAndCompleteDailyQuest(GameModeId.MARBLE)
                 }
             }
         }
@@ -153,6 +204,8 @@ class MainViewModel @JvmOverloads constructor(
                 haptics.enabled = s.vibrationEnabled
                 worldState.lowGraphics = s.lowGraphics
                 raceWorldState.lowGraphics = s.lowGraphics
+                flightWorldState.lowGraphics = s.lowGraphics
+                marbleWorldState.lowGraphics = s.lowGraphics
 
                 val faceBmp = if (s.hasCustomFace) {
                     OnDeviceFaceProcessor.loadSavedFaceBitmap(getApplication())
@@ -161,6 +214,8 @@ class MainViewModel @JvmOverloads constructor(
                 }
                 worldState.applyCustomization(s.character, s.outfit, s.hat, s.pet, faceBmp, s.customFaceVersion)
                 raceWorldState.applyCustomization(s.character, s.outfit, s.hat, s.pet, faceBmp, s.customFaceVersion)
+                flightWorldState.applyCustomization(s.outfit, s.pet)
+                marbleWorldState.applyCustomization(s.outfit, s.pet, s.character, s.hat)
 
                 if (!firstTutorialChecked) {
                     firstTutorialChecked = true
@@ -181,6 +236,8 @@ class MainViewModel @JvmOverloads constructor(
                 val activePlay = when (scr) {
                     AppScreen.ADVENTURE_LEVEL_1 -> !worldState.paused
                     AppScreen.RACE -> !raceWorldState.paused
+                    AppScreen.FLIGHT -> !flightWorldState.paused
+                    AppScreen.MARBLE -> !marbleWorldState.paused
                     AppScreen.BOXING, AppScreen.SOCCER, AppScreen.PUZZLE, AppScreen.ISLAND_DECOR -> true
                     AppScreen.MAIN_MENU, AppScreen.ONLINE_HUB -> false
                 }
@@ -260,30 +317,52 @@ class MainViewModel @JvmOverloads constructor(
     }
 
     fun openMode(mode: GameModeId) {
+        soundEngine.playSfx(SoundEffect.BUTTON)
+        if (mode.is3d) {
+            _pendingLevelSelectMode.value = mode
+            return
+        }
         when (mode) {
-            GameModeId.ADVENTURE -> startAdventureLevelOne()
+            GameModeId.BOXING -> _currentScreen.value = AppScreen.BOXING
+            GameModeId.SOCCER -> _currentScreen.value = AppScreen.SOCCER
+            GameModeId.PUZZLE -> _currentScreen.value = AppScreen.PUZZLE
+            GameModeId.ISLAND -> _currentScreen.value = AppScreen.ISLAND_DECOR
+            else -> Unit
+        }
+    }
+
+    fun dismissLevelSelect() {
+        soundEngine.playSfx(SoundEffect.BUTTON)
+        _pendingLevelSelectMode.value = null
+    }
+
+    fun start3dModeAtLevel(mode: GameModeId, levelIndex: Int) {
+        soundEngine.playSfx(SoundEffect.BUTTON)
+        _pendingLevelSelectMode.value = null
+        when (mode) {
+            GameModeId.ADVENTURE -> {
+                _coopSession.value = null
+                adventureCompletionRecorded = false
+                worldState.configureCoopPartner(active = false, isBot = false, name = "")
+                worldState.resetLevel(levelIndex)
+                _currentScreen.value = AppScreen.ADVENTURE_LEVEL_1
+            }
             GameModeId.RACE -> {
-                soundEngine.playSfx(SoundEffect.BUTTON)
                 raceCompletionRecorded = false
-                raceWorldState.resetRace()
+                raceWorldState.resetRace(levelIndex)
                 _currentScreen.value = AppScreen.RACE
             }
-            GameModeId.BOXING -> {
-                soundEngine.playSfx(SoundEffect.BUTTON)
-                _currentScreen.value = AppScreen.BOXING
+            GameModeId.FLIGHT -> {
+                flightCompletionRecorded = false
+                flightWorldState.resetFlight(levelIndex)
+                _currentScreen.value = AppScreen.FLIGHT
             }
-            GameModeId.SOCCER -> {
-                soundEngine.playSfx(SoundEffect.BUTTON)
-                _currentScreen.value = AppScreen.SOCCER
+            GameModeId.MARBLE -> {
+                marbleCompletionRecorded = false
+                marbleWorldState.resetCourse(levelIndex)
+                _currentScreen.value = AppScreen.MARBLE
             }
-            GameModeId.PUZZLE -> {
-                soundEngine.playSfx(SoundEffect.BUTTON)
-                _currentScreen.value = AppScreen.PUZZLE
-            }
-            GameModeId.ISLAND -> {
-                soundEngine.playSfx(SoundEffect.BUTTON)
-                _currentScreen.value = AppScreen.ISLAND_DECOR
-            }
+            else -> Unit
         }
     }
 
@@ -295,12 +374,7 @@ class MainViewModel @JvmOverloads constructor(
     }
 
     fun startAdventureLevelOne() {
-        soundEngine.playSfx(SoundEffect.BUTTON)
-        _coopSession.value = null
-        adventureCompletionRecorded = false
-        worldState.configureCoopPartner(active = false, isBot = false, name = "")
-        worldState.resetLevel()
-        _currentScreen.value = AppScreen.ADVENTURE_LEVEL_1
+        start3dModeAtLevel(GameModeId.ADVENTURE, 1)
     }
 
     fun startCoopAdventure(room: MatchRoom, partnerLabel: String) {
@@ -308,7 +382,7 @@ class MainViewModel @JvmOverloads constructor(
         _coopSession.value = CoopMatchSession(room, partnerLabel)
         adventureCompletionRecorded = false
         worldState.configureCoopPartner(active = true, isBot = room.botJoined, name = partnerLabel)
-        worldState.resetLevel()
+        worldState.resetLevel(1)
         _currentScreen.value = AppScreen.ADVENTURE_LEVEL_1
     }
 
@@ -413,8 +487,11 @@ class MainViewModel @JvmOverloads constructor(
         soundEngine.playSfx(SoundEffect.BUTTON)
         worldState.paused = false
         raceWorldState.paused = false
+        flightWorldState.paused = false
+        marbleWorldState.paused = false
         worldState.configureCoopPartner(active = false, isBot = false, name = "")
         _coopSession.value = null
+        _pendingLevelSelectMode.value = null
         _menuBanner.value = bannerMessage
         _currentScreen.value = AppScreen.MAIN_MENU
     }
@@ -430,7 +507,7 @@ class MainViewModel @JvmOverloads constructor(
     fun restartLevelOne() {
         soundEngine.playSfx(SoundEffect.BUTTON)
         adventureCompletionRecorded = false
-        worldState.resetLevel()
+        worldState.resetLevel(worldState.currentLevelIndex)
     }
 
     fun openTutorial() {

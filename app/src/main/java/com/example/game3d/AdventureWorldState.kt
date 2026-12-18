@@ -13,11 +13,13 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 data class AdventureHudState(
+    val levelIndex: Int = 1,
+    val levelTitle: String = AdventureLevels.level1.title,
     val starsCollected: Int = 0,
     val shardsCollected: Int = 0,
-    val totalShards: Int = LevelOneData.starShards.size,
+    val totalShards: Int = AdventureLevels.level1.starShards.size,
     val hiddenRelicsCollected: Int = 0,
-    val totalHiddenRelics: Int = LevelOneData.hiddenRelics.size,
+    val totalHiddenRelics: Int = AdventureLevels.level1.hiddenRelics.size,
     val petRadarActive: Boolean = false,
     val activeCheckpoint: Int = 0,
     val isTourActive: Boolean = true,
@@ -49,7 +51,15 @@ class AdventureWorldState(
     private val onHapticVictory: () -> Unit,
     private val onHudChanged: (AdventureHudState) -> Unit
 ) {
-    val playerPos = Vec3().apply { copyFrom(LevelOneData.startPos) }
+    @Volatile
+    var currentLevelIndex: Int = 1
+        private set
+
+    @Volatile
+    var activeLevel: AdventureLevelSpec = AdventureLevels.level1
+        private set
+
+    val playerPos = Vec3().apply { copyFrom(activeLevel.startPos) }
     val playerVel = Vec3()
     var playerYawDeg = 180f // Facing -Z (north)
 
@@ -112,17 +122,18 @@ class AdventureWorldState(
     private var wasGrounded = false
     private var onSlide = false
 
-    private val respawnPos = Vec3().apply { copyFrom(LevelOneData.startPos) }
+    private val respawnPos = Vec3().apply { copyFrom(activeLevel.startPos) }
     @Volatile
     var activeCheckpointId = 0
         private set
 
-    val collectedBigStars = BooleanArray(LevelOneData.bigStars.size)
-    val collectedShards = BooleanArray(LevelOneData.starShards.size)
-    val collectedHiddenRelics = BooleanArray(LevelOneData.hiddenRelics.size)
-    val movingPositions = Array(LevelOneData.movingPlatforms.size) { Vec3() }
-    private val prevMovingPositions = Array(LevelOneData.movingPlatforms.size) { Vec3() }
-    val trampolineCompress = FloatArray(LevelOneData.trampolines.size)
+    // Fixed capacity arrays to stay GC-free and thread-safe across chapter switches
+    val collectedBigStars = BooleanArray(8)
+    val collectedShards = BooleanArray(24)
+    val collectedHiddenRelics = BooleanArray(8)
+    val movingPositions = Array(8) { Vec3() }
+    private val prevMovingPositions = Array(8) { Vec3() }
+    val trampolineCompress = FloatArray(8)
 
     // Pre-allocated particle pool (zero GC in render loop)
     val particles = Array(120) { Particle() }
@@ -131,7 +142,7 @@ class AdventureWorldState(
 
     // Intro flyover camera tour
     private var tourElapsed = 0f
-    private val tourDuration = 5.4f
+    private val tourDuration = 5.0f
     var isTourActive = true
         private set
     var isCompleted = false
@@ -166,18 +177,26 @@ class AdventureWorldState(
         }
     }
 
-    fun resetLevel() {
-        playerPos.copyFrom(LevelOneData.startPos)
+    fun resetLevel(levelIndex: Int = currentLevelIndex) {
+        val level = AdventureLevels.forIndex(levelIndex)
+        currentLevelIndex = level.id
+        activeLevel = level
+        playerPos.copyFrom(level.startPos)
         playerVel.set(0f, 0f, 0f)
         playerYawDeg = 180f
         cameraOrbitYawDeg = 0f
-        respawnPos.copyFrom(LevelOneData.startPos)
+        respawnPos.copyFrom(level.startPos)
         activeCheckpointId = 0
         collectedBigStars.fill(false)
         collectedShards.fill(false)
         collectedHiddenRelics.fill(false)
         trampolineCompress.fill(0f)
         for (p in particles) p.active = false
+        worldTime = 0f
+        updateMovingPlatforms(0f)
+        for (i in movingPositions.indices) {
+            prevMovingPositions[i].copyFrom(movingPositions[i])
+        }
         isCompleted = false
         isTourActive = true
         tourElapsed = 0f
@@ -187,7 +206,7 @@ class AdventureWorldState(
         jumpsRemaining = 2
         petPos.set(playerPos.x - 1.1f, playerPos.y + 0.6f, playerPos.z + 0.8f)
         petPointingRelicIdx = -1
-        hintMessage = "Zümrüt Çayır başlıyor!"
+        hintMessage = "Bölüm ${level.id}: ${level.title} başlıyor!"
         hintTimer = 3.5f
         partnerPos.set(playerPos.x + 1.4f, playerPos.y, playerPos.z + 1.0f)
         partnerTargetX = partnerPos.x
@@ -260,7 +279,7 @@ class AdventureWorldState(
         val windEmitInterval = if (lowGraphics) 0.18f else 0.07f
         if (windParticleTimer >= windEmitInterval) {
             windParticleTimer = 0f
-            for (wt in LevelOneData.windTunnels) {
+            for (wt in activeLevel.windTunnels) {
                 val angle = worldTime * 4.5f
                 val px = wt.x + cos(angle) * (wt.radius * 0.55f)
                 val pz = wt.z + sin(angle) * (wt.radius * 0.55f)
@@ -304,9 +323,9 @@ class AdventureWorldState(
         // Check nearest uncollected hidden relic within 15m
         var nearestIdx = -1
         var bestDistSq = 15f * 15f
-        for (i in LevelOneData.hiddenRelics.indices) {
+        for (i in activeLevel.hiddenRelics.indices) {
             if (!collectedHiddenRelics[i]) {
-                val r = LevelOneData.hiddenRelics[i]
+                val r = activeLevel.hiddenRelics[i]
                 val dSq = playerPos.distanceSquaredTo(r.x, r.y, r.z)
                 if (dSq < bestDistSq) {
                     bestDistSq = dSq
@@ -329,7 +348,7 @@ class AdventureWorldState(
         var desiredY = playerPos.y + 0.85f + sin(worldTime * 4.2f) * 0.16f
 
         if (nearestIdx >= 0) {
-            val relic = LevelOneData.hiddenRelics[nearestIdx]
+            val relic = activeLevel.hiddenRelics[nearestIdx]
             desiredX = Math3D.lerp(playerPos.x, relic.x, 0.42f)
             desiredY = Math3D.lerp(playerPos.y + 0.9f, relic.y + 0.7f, 0.45f) + sin(worldTime * 5.2f) * 0.14f
             desiredZ = Math3D.lerp(playerPos.z, relic.z, 0.42f)
@@ -378,9 +397,9 @@ class AdventureWorldState(
     }
 
     private fun updateMovingPlatforms(t: Float) {
-        for (i in LevelOneData.movingPlatforms.indices) {
+        for (i in activeLevel.movingPlatforms.indices) {
             prevMovingPositions[i].copyFrom(movingPositions[i])
-            val mp = LevelOneData.movingPlatforms[i]
+            val mp = activeLevel.movingPlatforms[i]
             val f = 0.5f - 0.5f * Math3D.cosF(t * mp.speedRadPerSec)
             movingPositions[i].set(
                 Math3D.lerp(mp.startX, mp.endX, f),
@@ -395,8 +414,9 @@ class AdventureWorldState(
         val u = Math3D.clamp(tourElapsed / tourDuration, 0f, 1f)
         val s = Math3D.smoothstep(u)
         // Sweep from Goal Gate back to Start Island
-        val startCam = Vec3(9f, 11f, -66f)
-        val midCam = Vec3(-12f, 12f, -32f)
+        val g = activeLevel.goalGatePos
+        val startCam = Vec3(g.x + 9f, g.y + 9f, g.z - 3f)
+        val midCam = Vec3(-12f, g.y + 10f, g.z * 0.5f)
         val endCam = Vec3(0f, 5.5f, 11.2f)
 
         val oneMinusS = 1f - s
@@ -406,9 +426,9 @@ class AdventureWorldState(
             oneMinusS * oneMinusS * startCam.z + 2f * oneMinusS * s * midCam.z + s * s * endCam.z
         )
         camTarget.set(
-            Math3D.lerp(0f, playerPos.x, s),
-            Math3D.lerp(3.5f, playerPos.y + 1.2f, s),
-            Math3D.lerp(-58f, playerPos.z, s)
+            Math3D.lerp(g.x, playerPos.x, s),
+            Math3D.lerp(g.y + 1.5f, playerPos.y + 1.2f, s),
+            Math3D.lerp(g.z + 5f, playerPos.z, s)
         )
 
         if (u >= 1f) {
@@ -477,7 +497,7 @@ class AdventureWorldState(
 
         // Wind tunnel upward lift
         var inWind = false
-        for (wt in LevelOneData.windTunnels) {
+        for (wt in activeLevel.windTunnels) {
             val dx = playerPos.x - wt.x
             val dz = playerPos.z - wt.z
             if (dx * dx + dz * dz <= wt.radius * wt.radius &&
@@ -541,7 +561,7 @@ class AdventureWorldState(
         val playerRadius = 0.42f
 
         // 1. Static islands
-        for (isl in LevelOneData.islands) {
+        for (isl in activeLevel.islands) {
             val halfW = isl.width * 0.5f + playerRadius
             val halfD = isl.depth * 0.5f + playerRadius
             if (abs(playerPos.x - isl.x) <= halfW && abs(playerPos.z - isl.z) <= halfD) {
@@ -554,8 +574,8 @@ class AdventureWorldState(
         }
 
         // 2. Moving platforms
-        for (i in LevelOneData.movingPlatforms.indices) {
-            val mp = LevelOneData.movingPlatforms[i]
+        for (i in activeLevel.movingPlatforms.indices) {
+            val mp = activeLevel.movingPlatforms[i]
             val pos = movingPositions[i]
             val prevPos = prevMovingPositions[i]
             val halfW = mp.width * 0.5f + playerRadius
@@ -572,7 +592,7 @@ class AdventureWorldState(
         }
 
         // 3. Rainbow slide ramp
-        for (sl in LevelOneData.slides) {
+        for (sl in activeLevel.slides) {
             val halfW = sl.width * 0.5f + playerRadius
             if (abs(playerPos.x - sl.x) <= halfW &&
                 playerPos.z <= sl.startZ + 0.3f &&
@@ -602,8 +622,8 @@ class AdventureWorldState(
         }
 
         // Trampoline pads
-        for (i in LevelOneData.trampolines.indices) {
-            val tr = LevelOneData.trampolines[i]
+        for (i in activeLevel.trampolines.indices) {
+            val tr = activeLevel.trampolines[i]
             val dx = playerPos.x - tr.x
             val dz = playerPos.z - tr.z
             if (dx * dx + dz * dz <= (tr.radius + 0.35f) * (tr.radius + 0.35f) &&
@@ -645,7 +665,7 @@ class AdventureWorldState(
 
     private fun updateDropShadow() {
         var bestY = -999f
-        for (isl in LevelOneData.islands) {
+        for (isl in activeLevel.islands) {
             if (abs(playerPos.x - isl.x) <= isl.width * 0.5f &&
                 abs(playerPos.z - isl.z) <= isl.depth * 0.5f &&
                 isl.topY <= playerPos.y + 0.25f &&
@@ -654,8 +674,8 @@ class AdventureWorldState(
                 bestY = isl.topY
             }
         }
-        for (i in LevelOneData.movingPlatforms.indices) {
-            val mp = LevelOneData.movingPlatforms[i]
+        for (i in activeLevel.movingPlatforms.indices) {
+            val mp = activeLevel.movingPlatforms[i]
             val pos = movingPositions[i]
             if (abs(playerPos.x - pos.x) <= mp.width * 0.5f &&
                 abs(playerPos.z - pos.z) <= mp.depth * 0.5f &&
@@ -665,7 +685,7 @@ class AdventureWorldState(
                 bestY = pos.y
             }
         }
-        for (sl in LevelOneData.slides) {
+        for (sl in activeLevel.slides) {
             if (abs(playerPos.x - sl.x) <= sl.width * 0.5f &&
                 playerPos.z <= sl.startZ &&
                 playerPos.z >= sl.endZ
@@ -689,9 +709,9 @@ class AdventureWorldState(
         var hudChanged = false
 
         // Big stars
-        for (i in LevelOneData.bigStars.indices) {
+        for (i in activeLevel.bigStars.indices) {
             if (!collectedBigStars[i]) {
-                val st = LevelOneData.bigStars[i]
+                val st = activeLevel.bigStars[i]
                 if (playerPos.distanceSquaredTo(st.x, st.y - 0.6f, st.z) <= 1.7f * 1.7f) {
                     collectedBigStars[i] = true
                     onSound(SoundEffect.BIG_STAR)
@@ -706,9 +726,9 @@ class AdventureWorldState(
 
         // Star shards (Elif has wider Star Magnet pickup radius!)
         val shardRadius = if (selectedCharacter == ExplorerCharacter.ELIF) 2.75f else 1.35f
-        for (i in LevelOneData.starShards.indices) {
+        for (i in activeLevel.starShards.indices) {
             if (!collectedShards[i]) {
-                val sh = LevelOneData.starShards[i]
+                val sh = activeLevel.starShards[i]
                 if (playerPos.distanceSquaredTo(sh.x, sh.y - 0.5f, sh.z) <= shardRadius * shardRadius) {
                     collectedShards[i] = true
                     onSound(SoundEffect.STAR_SHARD)
@@ -720,9 +740,9 @@ class AdventureWorldState(
         }
 
         // Hidden Galaxy Relics (revealed by Robot Cat / Mini Dragon pets)
-        for (i in LevelOneData.hiddenRelics.indices) {
+        for (i in activeLevel.hiddenRelics.indices) {
             if (!collectedHiddenRelics[i]) {
-                val rel = LevelOneData.hiddenRelics[i]
+                val rel = activeLevel.hiddenRelics[i]
                 if (playerPos.distanceSquaredTo(rel.x, rel.y - 0.4f, rel.z) <= 1.55f * 1.55f) {
                     collectedHiddenRelics[i] = true
                     onSound(SoundEffect.BIG_STAR)
@@ -736,7 +756,7 @@ class AdventureWorldState(
         }
 
         // Checkpoint flags
-        for (cp in LevelOneData.checkpoints) {
+        for (cp in activeLevel.checkpoints) {
             if (activeCheckpointId < cp.id &&
                 playerPos.distanceSquaredTo(cp.x, cp.y, cp.z) <= 2.2f * 2.2f
             ) {
@@ -752,7 +772,7 @@ class AdventureWorldState(
         }
 
         // Goal gate
-        val g = LevelOneData.goalGatePos
+        val g = activeLevel.goalGatePos
         if (!isCompleted && playerPos.distanceSquaredTo(g.x, g.y, g.z) <= 2.4f * 2.4f) {
             isCompleted = true
             onSound(SoundEffect.VICTORY)
@@ -848,11 +868,13 @@ class AdventureWorldState(
     private fun publishHud() {
         onHudChanged(
             AdventureHudState(
+                levelIndex = currentLevelIndex,
+                levelTitle = activeLevel.title,
                 starsCollected = collectedBigStars.count { it },
                 shardsCollected = collectedShards.count { it },
-                totalShards = LevelOneData.starShards.size,
+                totalShards = activeLevel.starShards.size,
                 hiddenRelicsCollected = collectedHiddenRelics.count { it },
-                totalHiddenRelics = LevelOneData.hiddenRelics.size,
+                totalHiddenRelics = activeLevel.hiddenRelics.size,
                 petRadarActive = petPointingRelicIdx >= 0 && selectedPet != PetCompanion.NONE,
                 activeCheckpoint = activeCheckpointId,
                 isTourActive = isTourActive,

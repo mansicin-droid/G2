@@ -132,14 +132,17 @@ enum class GameModeId(
     val id: String,
     val title: String,
     val subtitle: String,
-    val accentColor: Color
+    val accentColor: Color,
+    val is3d: Boolean = false
 ) {
-    ADVENTURE("adventure", "Macera", "Zümrüt Çayır • 3D Keşif", Color(0xFF28B86A)),
-    RACE("race", "Yarış", "Engelli Gökyüzü Parkuru", Color(0xFFFF7833)),
-    BOXING("boxing", "Boks", "Yumuşak Eldivenli Çizgi Maç", Color(0xFFEF5377)),
-    SOCCER("soccer", "Futbol", "2'ye 2 Mini Saha Maçı", Color(0xFF28A7F0)),
-    PUZZLE("puzzle", "Hafıza & Bulmaca", "Kart Eşleştir & Kaydır", Color(0xFF8B54FF)),
-    ISLAND("island", "Adanı Süsle", "Yıldızlarınla Ada Kur", Color(0xFFFFB72B))
+    ADVENTURE("adventure", "3D Macera", "3 Bölüm • Gökyüzü Adaları", Color(0xFF28B86A), is3d = true),
+    RACE("race", "3D Yarış", "3 Etap • Engelli Parkur", Color(0xFFFF7833), is3d = true),
+    FLIGHT("flight", "3D Uzay Roketi", "3 Bölüm • Galaksi Uçuşu", Color(0xFF00A8E8), is3d = true),
+    MARBLE("marble", "3D Süper Top", "3 Parkur • Denge & Zıplama", Color(0xFFEC4899), is3d = true),
+    BOXING("boxing", "Boks", "Yumuşak Eldivenli Çizgi Maç", Color(0xFFEF5377), is3d = false),
+    SOCCER("soccer", "Futbol", "2'ye 2 Stadyum Maçı", Color(0xFF28A7F0), is3d = false),
+    PUZZLE("puzzle", "Hafıza & Bulmaca", "Kart Eşleştir & Kaydır", Color(0xFF8B54FF), is3d = false),
+    ISLAND("island", "Adanı Süsle", "Yıldızlarınla Ada Kur", Color(0xFFFFB72B), is3d = false)
 }
 
 data class DailyQuestSpec(
@@ -151,8 +154,10 @@ data class DailyQuestSpec(
 
 object DailyQuestCatalog {
     private val quests = listOf(
-        DailyQuestSpec("q_adventure", "İsteğe Bağlı: Macera'da 1 tur tamamla", 2, GameModeId.ADVENTURE),
-        DailyQuestSpec("q_race", "İsteğe Bağlı: Engelli Yarışı bitir", 2, GameModeId.RACE),
+        DailyQuestSpec("q_adventure", "İsteğe Bağlı: 3D Macera'da 1 bölüm bitir", 2, GameModeId.ADVENTURE),
+        DailyQuestSpec("q_race", "İsteğe Bağlı: 3D Engelli Yarışı bitir", 2, GameModeId.RACE),
+        DailyQuestSpec("q_flight", "İsteğe Bağlı: 3D Uzay Roketi ile halkalardan geç", 2, GameModeId.FLIGHT),
+        DailyQuestSpec("q_marble", "İsteğe Bağlı: 3D Süper Top parkurunu tamamla", 2, GameModeId.MARBLE),
         DailyQuestSpec("q_soccer", "İsteğe Bağlı: Futbol maçında gol at", 2, GameModeId.SOCCER),
         DailyQuestSpec("q_puzzle", "İsteğe Bağlı: Hafıza veya bulmacayı çöz", 2, GameModeId.PUZZLE),
         DailyQuestSpec("q_boxing", "İsteğe Bağlı: Yumuşak eldiven boksu oyna", 2, GameModeId.BOXING),

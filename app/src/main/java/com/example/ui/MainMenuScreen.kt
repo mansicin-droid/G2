@@ -32,8 +32,10 @@ import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Park
+import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SportsBaseball
 import androidx.compose.material.icons.rounded.SportsMma
 import androidx.compose.material.icons.rounded.SportsSoccer
 import androidx.compose.material.icons.rounded.Star
@@ -195,7 +197,7 @@ private fun HeroArtCard(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Image(
-                painter = painterResource(id = R.drawable.img_menu_hero_1797442499617),
+                painter = painterResource(id = R.drawable.img_hero_kids_banner_1797603437447),
                 contentDescription = stringResource(id = R.string.hero_banner_desc),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -397,29 +399,28 @@ private fun MenuModesAndActionsColumn(
             }
         }
 
-        // Modular 6 Game Modes Grid (2 columns x 3 rows)
+        // Modular 8 Game Modes Grid (4 3D Games + 4 Mini-Games in 2 columns x 4 rows)
         val modes = GameModeId.entries
-        for (rowIdx in 0 until 3) {
+        for (rowIdx in modes.indices step 2) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 for (colIdx in 0 until 2) {
-                    val mode = modes[rowIdx * 2 + colIdx]
-                    ModeTileCard(
-                        mode = mode,
-                        stars = when (mode) {
-                            GameModeId.ADVENTURE -> settings.bestLevel1Stars
-                            GameModeId.RACE -> settings.bestRaceStars
-                            GameModeId.BOXING -> settings.bestBoxingStars
-                            GameModeId.SOCCER -> settings.bestSoccerStars
-                            GameModeId.PUZZLE -> settings.bestPuzzleStars
-                            GameModeId.ISLAND -> null
-                        },
-                        decorCount = if (mode == GameModeId.ISLAND) settings.islandDecorSlots.size else 0,
-                        onClick = { onSelectMode(mode) },
-                        modifier = Modifier.weight(1f)
-                    )
+                    val idx = rowIdx + colIdx
+                    if (idx < modes.size) {
+                        val mode = modes[idx]
+                        ModeTileCard(
+                            mode = mode,
+                            stars = if (mode == GameModeId.ISLAND) null else settings.totalModeStars(mode),
+                            maxStars = settings.maxPossibleModeStars(mode),
+                            decorCount = if (mode == GameModeId.ISLAND) settings.islandDecorSlots.size else 0,
+                            onClick = { onSelectMode(mode) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -480,6 +481,7 @@ private fun MenuModesAndActionsColumn(
 private fun ModeTileCard(
     mode: GameModeId,
     stars: Int?,
+    maxStars: Int,
     decorCount: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -487,6 +489,8 @@ private fun ModeTileCard(
     val icon: ImageVector = when (mode) {
         GameModeId.ADVENTURE -> Icons.Rounded.Explore
         GameModeId.RACE -> Icons.AutoMirrored.Rounded.DirectionsRun
+        GameModeId.FLIGHT -> Icons.Rounded.RocketLaunch
+        GameModeId.MARBLE -> Icons.Rounded.SportsBaseball
         GameModeId.BOXING -> Icons.Rounded.SportsMma
         GameModeId.SOCCER -> Icons.Rounded.SportsSoccer
         GameModeId.PUZZLE -> Icons.Rounded.Extension
@@ -499,12 +503,12 @@ private fun ModeTileCard(
         tonalElevation = 4.dp,
         shadowElevation = 6.dp,
         modifier = modifier
-            .border(1.5.dp, mode.accentColor.copy(alpha = 0.30f), RoundedCornerShape(20.dp))
+            .border(1.5.dp, mode.accentColor.copy(alpha = 0.34f), RoundedCornerShape(20.dp))
             .testTag("mode_card_${mode.id}")
             .clickable { onClick() }
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -520,23 +524,53 @@ private fun ModeTileCard(
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(mode.title, style = MaterialTheme.typography.titleMedium, color = CosmicNavy)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = mode.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = CosmicNavy,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (mode.is3d) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = mode.accentColor
+                        ) {
+                            Text(
+                                text = "3D",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
                 Text(
                     text = mode.subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
                 if (stars != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        repeat(3) { idx ->
-                            Icon(
-                                imageVector = Icons.Rounded.Star,
-                                contentDescription = null,
-                                tint = if (idx < stars) SunnyGold else Color(0xFFD5E1EE),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = null,
+                            tint = if (stars > 0) SunnyGold else Color(0xFFD5E1EE),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "$stars / $maxStars Yıldız",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (stars > 0) CosmicNavy else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 } else {
                     Text(

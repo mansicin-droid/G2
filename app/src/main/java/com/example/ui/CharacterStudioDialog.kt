@@ -10,8 +10,10 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Face
@@ -60,8 +63,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -172,22 +180,80 @@ fun CharacterStudioDialog(
 
                 HorizontalDivider()
 
-                // Character selection (4 Heroes with unique Special Skills)
+                // Character selection (4 Cute 4-Year-Old Heroes with unique Special Skills)
                 Text("1. Kâşifini Seç (4 Kahraman • Özel Yetenekli)", style = MaterialTheme.typography.titleMedium, color = CosmicNavy)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     ExplorerCharacter.entries.forEach { ch ->
                         val selected = settings.character == ch
-                        FilterChip(
-                            selected = selected,
-                            onClick = {
-                                onUpdateAppearance(ch.id, settings.selectedOutfitId, settings.selectedHatId, settings.selectedPetId)
-                            },
-                            label = { Text("${ch.skillEmoji} ${ch.displayName} • ${ch.subtitle}") },
-                            modifier = Modifier.testTag("char_chip_${ch.id}")
-                        )
+                        val accentColor = when (ch) {
+                            ExplorerCharacter.KAAN -> SkyHorizon
+                            ExplorerCharacter.ELIF -> CoralAction
+                            ExplorerCharacter.ATLAS -> SunnyGold
+                            ExplorerCharacter.MINA -> BerryPurple
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (selected) accentColor.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            shadowElevation = if (selected) 5.dp else 1.dp,
+                            modifier = Modifier
+                                .weight(1f)
+                                .border(
+                                    width = if (selected) 3.dp else 1.dp,
+                                    color = if (selected) accentColor else Color.LightGray.copy(alpha = 0.6f),
+                                    shape = RoundedCornerShape(20.dp)
+                                )
+                                .clip(RoundedCornerShape(20.dp))
+                                .clickable {
+                                    onUpdateAppearance(ch.id, settings.selectedOutfitId, settings.selectedHatId, settings.selectedPetId)
+                                }
+                                .testTag("char_chip_${ch.id}")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.TopEnd) {
+                                    Image(
+                                        painter = painterResource(id = characterPortraitRes(ch)),
+                                        contentDescription = "${ch.displayName} portresi",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(72.dp)
+                                            .clip(CircleShape)
+                                            .border(2.5.dp, accentColor, CircleShape)
+                                    )
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CheckCircle,
+                                            contentDescription = "Seçili",
+                                            tint = EmeraldGrass,
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .background(Color.White, CircleShape)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = ch.displayName,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = CosmicNavy,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${ch.skillEmoji} ${ch.subtitle}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
                 Surface(

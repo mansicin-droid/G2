@@ -24,6 +24,8 @@ class TextureBundle {
     val leafTex: Int = createLeafTexture()
     val mushroomTex: Int = createMushroomCapTexture()
     val metalTex: Int = createMetalTexture()
+    val fabricTex: Int = createFabricTexture()
+    val marbleTileTex: Int = createMarbleTileTexture()
     val whiteTex: Int = createWhiteTexture()
 
     private fun uploadBitmap(bitmap: Bitmap, repeat: Boolean = true): Int {
@@ -269,21 +271,38 @@ class TextureBundle {
             canvas.drawRect(size - curbW, i * segH, size.toFloat(), (i + 1) * segH, curbPaint)
         }
 
-        // Center dashed lane guide
+        // Center dashed lane guide + forward chevron arrows
         val dashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(215, 255, 255, 255)
+            color = Color.argb(225, 255, 255, 255)
+        }
+        val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(120, 255, 232, 92)
+            style = Paint.Style.STROKE
+            strokeWidth = 10f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
         }
         for (i in 0 until 4) {
             val top = i * (size / 4f) + 18f
             canvas.drawRoundRect(
-                size * 0.5f - 9f,
+                size * 0.5f - 8f,
                 top,
-                size * 0.5f + 9f,
-                top + 76f,
-                9f,
-                9f,
+                size * 0.5f + 8f,
+                top + 70f,
+                8f,
+                8f,
                 dashPaint
             )
+            // Left & right lane speed chevrons
+            for (laneX in listOf(size * 0.25f, size * 0.75f)) {
+                val cy = i * (size / 4f) + 64f
+                val path = android.graphics.Path().apply {
+                    moveTo(laneX - 24f, cy + 18f)
+                    lineTo(laneX, cy - 12f)
+                    lineTo(laneX + 24f, cy + 18f)
+                }
+                canvas.drawPath(path, arrowPaint)
+            }
         }
         return uploadBitmap(bmp)
     }
@@ -372,6 +391,47 @@ class TextureBundle {
                 canvas.drawCircle(rx, ry, 4f, rivetPaint)
             }
         }
+        return uploadBitmap(bmp)
+    }
+
+    private fun createFabricTexture(): Int {
+        val size = 128
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(Color.rgb(248, 248, 252))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            strokeWidth = 2f
+        }
+        for (y in 0 until size step 8) {
+            p.color = Color.argb(24, 90, 110, 145)
+            canvas.drawLine(0f, y.toFloat(), size.toFloat(), y.toFloat(), p)
+        }
+        for (x in 0 until size step 8) {
+            p.color = Color.argb(18, 255, 255, 255)
+            canvas.drawLine(x.toFloat(), 0f, x.toFloat(), size.toFloat(), p)
+        }
+        return uploadBitmap(bmp)
+    }
+
+    private fun createMarbleTileTexture(): Int {
+        val size = 256
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(Color.rgb(242, 248, 255))
+        val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val cell = size / 4f
+        for (r in 0 until 4) {
+            for (c in 0 until 4) {
+                tilePaint.color = if ((r + c) % 2 == 0) Color.rgb(248, 252, 255) else Color.rgb(218, 236, 252)
+                canvas.drawRect(c * cell, r * cell, (c + 1) * cell, (r + 1) * cell, tilePaint)
+            }
+        }
+        val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(75, 120, 165, 215)
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+        }
+        canvas.drawRect(2f, 2f, size - 2f, size - 2f, border)
         return uploadBitmap(bmp)
     }
 }

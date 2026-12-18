@@ -728,139 +728,164 @@ fun BoxingScreen(
                         }
                     }
 
-                    // Articulated Legs & Boots
+                    // Short Chunky Toddler Legs & Sneakers
                     for (legSide in listOf(-1f, 1f)) {
-                        val lx = px + legSide * h * 0.075f
+                        val lx = px + legSide * h * 0.062f
                         drawRoundRect(
                             color = Color(0xFF284688),
-                            topLeft = Offset(lx - h * 0.045f, py + h * 0.14f),
-                            size = Size(h * 0.09f, h * 0.12f),
+                            topLeft = Offset(lx - h * 0.042f, py + h * 0.105f),
+                            size = Size(h * 0.084f, h * 0.095f),
                             cornerRadius = CornerRadius(14f, 14f)
                         )
                         drawRoundRect(
                             color = ink,
-                            topLeft = Offset(lx - h * 0.045f, py + h * 0.14f),
-                            size = Size(h * 0.09f, h * 0.12f),
+                            topLeft = Offset(lx - h * 0.042f, py + h * 0.105f),
+                            size = Size(h * 0.084f, h * 0.095f),
                             cornerRadius = CornerRadius(14f, 14f),
                             style = Stroke(width = 4f)
                         )
                         drawOval(
                             color = Color.White,
-                            topLeft = Offset(lx - h * 0.048f, py + h * 0.23f),
-                            size = Size(h * 0.12f, h * 0.055f)
+                            topLeft = Offset(lx - h * 0.046f, py + h * 0.18f),
+                            size = Size(h * 0.125f, h * 0.056f)
                         )
                         drawOval(
                             color = ink,
-                            topLeft = Offset(lx - h * 0.048f, py + h * 0.23f),
-                            size = Size(h * 0.12f, h * 0.055f),
+                            topLeft = Offset(lx - h * 0.046f, py + h * 0.18f),
+                            size = Size(h * 0.125f, h * 0.056f),
                             style = Stroke(width = 3.5f)
                         )
                     }
 
                     // Rear guard glove
                     drawCartoonGlove(
-                        center = Offset(px + h * 0.11f, py + h * 0.08f),
-                        radius = h * 0.075f,
+                        center = Offset(px + h * 0.105f, py + h * 0.06f),
+                        radius = h * 0.072f,
                         baseColor = if (playerGuarding) SkyHorizon else Color(0xFFFFB627),
                         ink = ink,
                         cuffRight = false
                     )
 
-                    // Shaded Torso Jersey + Belt
+                    // Compact Chubby Toddler Hoodie Torso + Belt
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(Color.White.copy(alpha = 0.45f), settings.outfit.primaryColor),
-                            center = Offset(px - h * 0.04f, py - h * 0.02f),
-                            radius = h * 0.22f
+                            center = Offset(px - h * 0.03f, py - h * 0.01f),
+                            radius = h * 0.18f
                         ),
-                        radius = h * 0.165f,
-                        center = Offset(px, py + h * 0.04f)
+                        radius = h * 0.128f,
+                        center = Offset(px, py + h * 0.042f)
                     )
-                    drawCircle(color = settings.outfit.primaryColor, radius = h * 0.165f, center = Offset(px, py + h * 0.04f), alpha = 0.55f)
-                    drawCircle(color = ink, radius = h * 0.165f, center = Offset(px, py + h * 0.04f), style = Stroke(width = 4.5f))
+                    drawCircle(color = settings.outfit.primaryColor, radius = h * 0.128f, center = Offset(px, py + h * 0.042f), alpha = 0.55f)
+                    drawCircle(color = ink, radius = h * 0.128f, center = Offset(px, py + h * 0.042f), style = Stroke(width = 4.5f))
                     // Championship belt
                     drawRoundRect(
                         color = SunnyGold,
-                        topLeft = Offset(px - h * 0.145f, py + h * 0.11f),
-                        size = Size(h * 0.29f, h * 0.042f),
+                        topLeft = Offset(px - h * 0.115f, py + h * 0.095f),
+                        size = Size(h * 0.23f, h * 0.038f),
                         cornerRadius = CornerRadius(10f, 10f)
                     )
                     drawRoundRect(
                         color = ink,
-                        topLeft = Offset(px - h * 0.145f, py + h * 0.11f),
-                        size = Size(h * 0.29f, h * 0.042f),
+                        topLeft = Offset(px - h * 0.115f, py + h * 0.095f),
+                        size = Size(h * 0.23f, h * 0.038f),
                         cornerRadius = CornerRadius(10f, 10f),
                         style = Stroke(width = 3.5f)
                     )
 
-                    // Hair Buns for Elif/Mina
+                    // Hair Buns / Pigtails for Elif & Mina (behind head)
+                    val hairCol = when (settings.character) {
+                        ExplorerCharacter.ELIF -> Color(0xFF4A2B1D)
+                        ExplorerCharacter.MINA -> Color(0xFF7B3EC4)
+                        ExplorerCharacter.ATLAS -> Color(0xFF233252)
+                        ExplorerCharacter.KAAN -> Color(0xFF42281A)
+                    }
                     if (settings.character == ExplorerCharacter.ELIF || settings.character == ExplorerCharacter.MINA) {
-                        val hairCol = if (settings.character == ExplorerCharacter.MINA) Color(0xFF7B3EC4) else Color(0xFF4A2B1D)
-                        drawCircle(hairCol, radius = h * 0.068f, center = Offset(px - h * 0.11f, py - h * 0.18f))
-                        drawCircle(ink, radius = h * 0.068f, center = Offset(px - h * 0.11f, py - h * 0.18f), style = Stroke(width = 4f))
+                        drawCircle(hairCol, radius = h * 0.072f, center = Offset(px - h * 0.135f, py - h * 0.175f))
+                        drawCircle(ink, radius = h * 0.072f, center = Offset(px - h * 0.135f, py - h * 0.175f), style = Stroke(width = 4f))
+                        drawCircle(Color(0xFFFF6B9D), radius = h * 0.025f, center = Offset(px - h * 0.105f, py - h * 0.145f))
                     }
 
-                    // Rounded Expressive Head
+                    // Big Adorable 4-Year-Old Head (~1:2 chibi proportion)
+                    val headCenter = Offset(px, py - h * 0.135f)
+                    val headR = h * 0.162f
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFFFFEAD7), Color(0xFFFFC79E)),
-                            center = Offset(px - h * 0.03f, py - h * 0.18f),
-                            radius = h * 0.18f
+                            colors = listOf(Color(0xFFFFECE0), Color(0xFFFFCBA4)),
+                            center = Offset(headCenter.x - h * 0.03f, headCenter.y - h * 0.04f),
+                            radius = headR * 1.35f
                         ),
-                        radius = h * 0.132f,
-                        center = Offset(px, py - h * 0.14f)
+                        radius = headR,
+                        center = headCenter
                     )
-                    drawCircle(ink, radius = h * 0.132f, center = Offset(px, py - h * 0.14f), style = Stroke(width = 4.5f))
+                    drawCircle(ink, radius = headR, center = headCenter, style = Stroke(width = 4.5f))
 
-                    // Hero Hair / Cap / Visor
+                    // Fluffy Toddler Hair Cap & Bangs
+                    drawArc(
+                        color = hairCol,
+                        startAngle = 180f,
+                        sweepAngle = 180f,
+                        useCenter = true,
+                        topLeft = Offset(headCenter.x - headR * 1.02f, headCenter.y - headR * 1.06f),
+                        size = Size(headR * 2.04f, headR * 1.28f)
+                    )
+                    drawCircle(hairCol, radius = headR * 0.34f, center = Offset(headCenter.x + headR * 0.32f, headCenter.y - headR * 0.68f))
+                    drawCircle(hairCol, radius = headR * 0.28f, center = Offset(headCenter.x - headR * 0.12f, headCenter.y - headR * 0.72f))
+
+                    // Forehead Aviator Goggles for Atlas (eyes stay visible and cute!)
                     if (settings.character == ExplorerCharacter.ATLAS) {
                         drawRoundRect(
-                            color = Color(0xFF17C3FF),
-                            topLeft = Offset(px - h * 0.01f, py - h * 0.19f),
-                            size = Size(h * 0.145f, h * 0.065f),
-                            cornerRadius = CornerRadius(12f, 12f)
+                            color = Color(0xFF28B8FF),
+                            topLeft = Offset(headCenter.x - headR * 0.32f, headCenter.y - headR * 0.76f),
+                            size = Size(headR * 0.96f, headR * 0.38f),
+                            cornerRadius = CornerRadius(14f, 14f)
                         )
                         drawRoundRect(
                             color = ink,
-                            topLeft = Offset(px - h * 0.01f, py - h * 0.19f),
-                            size = Size(h * 0.145f, h * 0.065f),
-                            cornerRadius = CornerRadius(12f, 12f),
+                            topLeft = Offset(headCenter.x - headR * 0.32f, headCenter.y - headR * 0.76f),
+                            size = Size(headR * 0.96f, headR * 0.38f),
+                            cornerRadius = CornerRadius(14f, 14f),
                             style = Stroke(width = 3.5f)
                         )
-                    } else {
-                        // Expressive eye + shine + determined eyebrow
-                        drawOval(Color.White, topLeft = Offset(px + h * 0.035f, py - h * 0.185f), size = Size(h * 0.048f, h * 0.056f))
-                        drawCircle(ink, radius = h * 0.018f, center = Offset(px + h * 0.063f, py - h * 0.155f))
-                        drawCircle(Color.White, radius = h * 0.007f, center = Offset(px + h * 0.068f, py - h * 0.163f))
-                        drawCircle(Color(0x55FF728A), radius = h * 0.025f, center = Offset(px + h * 0.035f, py - h * 0.115f))
-                        drawLine(
-                            color = ink,
-                            start = Offset(px + h * 0.028f, py - h * 0.205f),
-                            end = Offset(px + h * 0.095f, py - h * 0.185f),
-                            strokeWidth = 4.5f,
-                            cap = StrokeCap.Round
-                        )
-                        if (settings.character == ExplorerCharacter.KAAN) {
-                            drawArc(
-                                color = Color(0xFF42281A),
-                                startAngle = 185f,
-                                sweepAngle = 170f,
-                                useCenter = true,
-                                topLeft = Offset(px - h * 0.132f, py - h * 0.275f),
-                                size = Size(h * 0.264f, h * 0.16f)
-                            )
-                        }
                     }
 
-                    // Expressive smile / determined grin
+                    // Giant Sparkling Puppy Eyes (Sclera + Iris + Pupil + Catchlight)
+                    val irisCol = when (settings.character) {
+                        ExplorerCharacter.ELIF -> Color(0xFF2E7D32)
+                        ExplorerCharacter.MINA -> Color(0xFF6A3FA0)
+                        ExplorerCharacter.ATLAS -> Color(0xFF1565C0)
+                        ExplorerCharacter.KAAN -> Color(0xFF5D3A1A)
+                    }
+                    drawOval(
+                        Color.White,
+                        topLeft = Offset(headCenter.x + h * 0.032f, headCenter.y - h * 0.048f),
+                        size = Size(h * 0.060f, h * 0.070f)
+                    )
+                    drawOval(
+                        ink,
+                        topLeft = Offset(headCenter.x + h * 0.032f, headCenter.y - h * 0.048f),
+                        size = Size(h * 0.060f, h * 0.070f),
+                        style = Stroke(width = 2.6f)
+                    )
+                    drawCircle(irisCol, radius = h * 0.024f, center = Offset(headCenter.x + h * 0.065f, headCenter.y - h * 0.012f))
+                    drawCircle(ink, radius = h * 0.014f, center = Offset(headCenter.x + h * 0.066f, headCenter.y - h * 0.012f))
+                    drawCircle(Color.White, radius = h * 0.009f, center = Offset(headCenter.x + h * 0.072f, headCenter.y - h * 0.024f))
+
+                    // Cute Button Nose, Rosy Blush Cheek & Joyful Toddler Smile
+                    drawCircle(Color(0xFFFFA58F), radius = h * 0.014f, center = Offset(headCenter.x + h * 0.132f, headCenter.y + h * 0.015f))
+                    drawOval(
+                        Color(0x80FF7892),
+                        topLeft = Offset(headCenter.x + h * 0.018f, headCenter.y + h * 0.028f),
+                        size = Size(h * 0.062f, h * 0.038f)
+                    )
                     drawArc(
                         color = ink,
-                        startAngle = 15f,
-                        sweepAngle = 140f,
+                        startAngle = 12f,
+                        sweepAngle = 148f,
                         useCenter = false,
-                        topLeft = Offset(px + h * 0.01f, py - h * 0.11f),
-                        size = Size(h * 0.07f, h * 0.045f),
-                        style = Stroke(width = 3.8f, cap = StrokeCap.Round)
+                        topLeft = Offset(headCenter.x + h * 0.025f, headCenter.y + h * 0.032f),
+                        size = Size(h * 0.080f, h * 0.050f),
+                        style = Stroke(width = 4.2f, cap = StrokeCap.Round)
                     )
 
                     // Guard shield dome

@@ -576,4 +576,67 @@ object MeshFactory {
         }
         return b.build()
     }
+
+    /** Curved 3D smile crescent in XY plane facing +Z for adorable kid expressions */
+    fun createSmileArcMesh(majorR: Float = 0.45f, minorR: Float = 0.11f, arcSegs: Int = 10, tubeSegs: Int = 8): Mesh {
+        val b = Builder()
+        val startA = (-PI * 0.85).toFloat()
+        val endA = (-PI * 0.15).toFloat()
+        for (i in 0 until arcSegs) {
+            val u0 = startA + (endA - startA) * i / arcSegs
+            val u1 = startA + (endA - startA) * (i + 1) / arcSegs
+            val cu0 = cos(u0); val su0 = sin(u0)
+            val cu1 = cos(u1); val su1 = sin(u1)
+            for (j in 0 until tubeSegs) {
+                val v0 = (2.0 * PI * j / tubeSegs).toFloat()
+                val v1 = (2.0 * PI * (j + 1) / tubeSegs).toFloat()
+                val cv0 = cos(v0); val sv0 = sin(v0)
+                val cv1 = cos(v1); val sv1 = sin(v1)
+                fun pt(cu: Float, su: Float, cv: Float, sv: Float): FloatArray {
+                    val r = majorR + minorR * cv
+                    return floatArrayOf(r * cu, r * su, minorR * sv, cv * cu, cv * su, sv)
+                }
+                val p00 = pt(cu0, su0, cv0, sv0)
+                val p10 = pt(cu1, su1, cv0, sv0)
+                val p11 = pt(cu1, su1, cv1, sv1)
+                val p01 = pt(cu0, su0, cv1, sv1)
+                b.v(p00[0], p00[1], p00[2], p00[3], p00[4], p00[5], 0f, 0f, 1f, 1f, 1f)
+                b.v(p10[0], p10[1], p10[2], p10[3], p10[4], p10[5], 1f, 0f, 1f, 1f, 1f)
+                b.v(p11[0], p11[1], p11[2], p11[3], p11[4], p11[5], 1f, 1f, 1f, 1f, 1f)
+                b.v(p00[0], p00[1], p00[2], p00[3], p00[4], p00[5], 0f, 0f, 1f, 1f, 1f)
+                b.v(p11[0], p11[1], p11[2], p11[3], p11[4], p11[5], 1f, 1f, 1f, 1f, 1f)
+                b.v(p01[0], p01[1], p01[2], p01[3], p01[4], p01[5], 0f, 1f, 1f, 1f, 1f)
+            }
+        }
+        return b.build()
+    }
+
+    /** Faceted crystal spire for glaciers, castles, and glowing gems */
+    fun createCrystalMesh(sides: Int = 6): Mesh {
+        val b = Builder()
+        val rMid = 0.42f
+        val rBase = 0.30f
+        for (i in 0 until sides) {
+            val a0 = (2.0 * PI * i / sides).toFloat()
+            val a1 = (2.0 * PI * (i + 1) / sides).toFloat()
+            val xb0 = cos(a0) * rBase; val zb0 = sin(a0) * rBase
+            val xb1 = cos(a1) * rBase; val zb1 = sin(a1) * rBase
+            val xm0 = cos(a0) * rMid; val zm0 = sin(a0) * rMid
+            val xm1 = cos(a1) * rMid; val zm1 = sin(a1) * rMid
+            b.quadFlat(
+                xb0, 0f, zb0, 0f, 1f,
+                xb1, 0f, zb1, 1f, 1f,
+                xm1, 0.62f, zm1, 1f, 0.4f,
+                xm0, 0.62f, zm0, 0f, 0.4f,
+                0.90f, 0.96f, 1.0f
+            )
+            b.triFlat(
+                xm0, 0.62f, zm0, 0f, 0.4f,
+                xm1, 0.62f, zm1, 1f, 0.4f,
+                0f, 1.15f, 0f, 0.5f, 0f,
+                1.0f, 1.0f, 1.0f
+            )
+        }
+        return b.build()
+    }
 }

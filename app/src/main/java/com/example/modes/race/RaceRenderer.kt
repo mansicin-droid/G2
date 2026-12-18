@@ -7,6 +7,7 @@ import android.opengl.Matrix
 import com.example.data.ExplorerCharacter
 import com.example.data.ExplorerHat
 import com.example.data.PetCompanion
+import com.example.game3d.KidCharacterRenderer3D
 import com.example.game3d.Math3D
 import com.example.game3d.Mesh
 import com.example.game3d.MeshFactory
@@ -40,6 +41,7 @@ class RaceRenderer(
     private lateinit var torusMesh: Mesh
     private lateinit var discMesh: Mesh
     private lateinit var faceDiscMesh: Mesh
+    private lateinit var smileArcMesh: Mesh
 
     private var customFaceTex = 0
     private var uploadedFaceVersion = -1L
@@ -75,6 +77,7 @@ class RaceRenderer(
         torusMesh = MeshFactory.createTorusRing()
         discMesh = MeshFactory.createDisc(20)
         faceDiscMesh = MeshFactory.createVerticalFaceDisc(24)
+        smileArcMesh = MeshFactory.createSmileArcMesh()
 
         Matrix.setIdentityM(identityMatrix, 0)
         lastFrameNs = System.nanoTime()
@@ -105,6 +108,7 @@ class RaceRenderer(
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
 
         // Sky dome
+        val course = world.activeCourse
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
         GLES20.glCullFace(GLES20.GL_FRONT)
         GLES20.glUseProgram(skyDomeShader.programId)
@@ -113,6 +117,12 @@ class RaceRenderer(
         GLES20.glUniformMatrix4fv(skyDomeShader.uMvpMatrix, 1, false, mvpMatrix, 0)
         GLES20.glUniform3f(skyDomeShader.uSunDir, 0.4f, 0.8f, 0.4f)
         GLES20.glUniform1f(skyDomeShader.uTime, world.worldTime)
+        skyDomeShader.applySkyPalette(
+            course.skyHorizon[0], course.skyHorizon[1], course.skyHorizon[2],
+            course.skyMid[0], course.skyMid[1], course.skyMid[2],
+            course.skyZenith[0], course.skyZenith[1], course.skyZenith[2],
+            course.starIntensity
+        )
         skyDomeMesh.draw(skyDomeShader.aPosition)
         GLES20.glCullFace(GLES20.GL_BACK)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
@@ -123,7 +133,7 @@ class RaceRenderer(
         GLES20.glUniform1f(worldShader.uUseShadows, 0f)
         GLES20.glUniform3f(worldShader.uLightDir, 0.4f, 0.82f, 0.4f)
         GLES20.glUniform3f(worldShader.uCameraPos, world.camPos.x, world.camPos.y, world.camPos.z)
-        GLES20.glUniform3f(worldShader.uFogColor, 0.68f, 0.90f, 1.0f)
+        GLES20.glUniform3f(worldShader.uFogColor, course.fogColor[0], course.fogColor[1], course.fogColor[2])
         GLES20.glUniform1f(worldShader.uFogDensity, 0.008f)
 
         drawTrackAndObstacles()
@@ -189,25 +199,28 @@ class RaceRenderer(
     }
 
     private fun drawTrackAndObstacles() {
-        // Long skyway deck segments with crisp raceTrackTex lane & curb art
-        val segCount = 10
+        val course = world.activeCourse
+        val tTint = course.trackTint
+        val rCol = course.railColor
+        val segCount = ((course.trackLength + 10f) / 10f).toInt().coerceAtLeast(10)
         val segLen = 10.4f
         for (i in 0 until segCount) {
             val zMid = -i * 10f - 4f
             Math3D.setTransform(modelMatrix, 0f, -0.45f, zMid, sx = world.halfWidth * 2f, sy = 0.9f, sz = segLen)
             val shade = if (i % 2 == 0) 1.0f else 0.92f
-            drawMesh(unitBoxMesh, textures.raceTrackTex, shade, shade, 1.0f, 0.22f)
+            drawMesh(unitBoxMesh, textures.raceTrackTex, tTint[0] * shade, tTint[1] * shade, tTint[2], 0.24f)
 
             // Side rainbow guard bumpers + glowing race pylons
             for (side in -1..1 step 2) {
                 val railX = side * (world.halfWidth + 0.18f)
                 Math3D.setTransform(modelMatrix, railX, 0.28f, zMid, sx = 0.36f, sy = 0.48f, sz = segLen)
-                drawMesh(unitBoxMesh, textures.whiteTex, 1.0f, if (i % 2 == 0) 0.78f else 0.64f, 0.18f, 0.38f)
+                val railFade = if (i % 2 == 0) 1.0f else 0.82f
+                drawMesh(unitBoxMesh, textures.whiteTex, rCol[0] * railFade, rCol[1] * railFade, rCol[2] * railFade, 0.38f)
 
                 Math3D.setTransform(modelMatrix, railX, 0.85f, zMid + 4.5f, sx = 0.26f, sy = 0.95f, sz = 0.26f)
                 drawMesh(cylinderMesh, textures.whiteTex, 0.96f, 0.98f, 1.0f, 0.42f)
                 Math3D.setTransform(modelMatrix, railX, 1.45f, zMid + 4.5f, sx = 0.42f, sy = 0.42f, sz = 0.42f)
-                drawMesh(smoothSphereMesh, textures.whiteTex, 0.26f, 0.88f, 1.0f, 0.65f)
+                drawMesh(smoothSphereMesh, textures.whiteTex, rCol[0], rCol[1], rCol[2], 0.65f)
             }
 
             // Scenic puffy clouds floating beside the skyway for depth & parallax
@@ -293,6 +306,42 @@ class RaceRenderer(
         isPlayer: Boolean,
         outlinePass: Boolean
     ) {
+        if (isPlayer) {
+            KidCharacterRenderer3D.drawKidExplorer(
+                px = px,
+                py = py,
+                pz = pz,
+                yawDeg = yaw,
+                runPhase = phase,
+                worldTime = world.worldTime,
+                scaleX = sx,
+                scaleY = sy,
+                scaleZ = sz,
+                heroScale = 1.0f,
+                character = world.selectedCharacter,
+                outfit = world.selectedOutfit,
+                hat = world.selectedHat,
+                customFaceTex = customFaceTex,
+                shadowPass = false,
+                outlinePass = outlinePass,
+                modelMatrix = modelMatrix,
+                mvpMatrix = mvpMatrix,
+                vpMatrix = vpMatrix,
+                outlineShader = outlineShader,
+                textures = textures,
+                smoothSphereMesh = smoothSphereMesh,
+                capsuleMesh = capsuleMesh,
+                cylinderMesh = cylinderMesh,
+                torusMesh = torusMesh,
+                starMesh = starMesh,
+                unitBoxMesh = unitBoxMesh,
+                smileArcMesh = smileArcMesh,
+                faceDiscMesh = faceDiscMesh,
+                drawMesh = { m, tex, r, g, b, spec -> drawMesh(m, tex, r, g, b, spec) }
+            )
+            return
+        }
+
         val swing = sin(phase) * 28f
         val rad = yaw * Math3D.DEG_TO_RAD
         val fwdX = sin(rad)
@@ -310,90 +359,54 @@ class RaceRenderer(
             }
         }
 
-        val outfit = world.selectedOutfit
-        val suitR = if (isPlayer) outfit.glR else 0.14f
-        val suitG = if (isPlayer) outfit.glG else 0.76f
-        val suitB = if (isPlayer) outfit.glB else 0.88f
-
         for (side in -1..1 step 2) {
             val sf = side.toFloat()
-            Math3D.setTransform(modelMatrix, px + rightX * 0.15f * sf, py + 0.34f * sy, pz + rightZ * 0.15f * sf, rotYDeg = yaw, rotXDeg = swing * sf, sx = 0.34f * sx, sy = 0.42f * sy, sz = 0.34f * sz)
+            Math3D.setTransform(modelMatrix, px + rightX * 0.14f * sf, py + 0.30f * sy, pz + rightZ * 0.14f * sf, rotYDeg = yaw, rotXDeg = swing * sf, sx = 0.32f * sx, sy = 0.34f * sy, sz = 0.32f * sz)
             emit(capsuleMesh, 0.16f, 0.30f, 0.65f)
         }
 
-        Math3D.setTransform(modelMatrix, px, py + 0.72f * sy, pz, rotYDeg = yaw, sx = 0.84f * sx, sy = 0.62f * sy, sz = 0.64f * sz)
-        emit(capsuleMesh, suitR, suitG, suitB, 0.32f)
+        Math3D.setTransform(modelMatrix, px, py + 0.62f * sy, pz, rotYDeg = yaw, sx = 0.78f * sx, sy = 0.52f * sy, sz = 0.60f * sz)
+        emit(capsuleMesh, 0.14f, 0.76f, 0.88f, 0.32f)
 
         for (side in -1..1 step 2) {
             val sf = side.toFloat()
-            Math3D.setTransform(modelMatrix, px + rightX * 0.33f * sf, py + 0.72f * sy, pz + rightZ * 0.33f * sf, rotYDeg = yaw, rotXDeg = -swing * 0.85f * sf, sx = 0.25f * sx, sy = 0.38f * sy, sz = 0.25f * sz)
-            emit(capsuleMesh, suitR, suitG, suitB)
+            Math3D.setTransform(modelMatrix, px + rightX * 0.31f * sf, py + 0.62f * sy, pz + rightZ * 0.31f * sf, rotYDeg = yaw, rotXDeg = -swing * 0.85f * sf, sx = 0.23f * sx, sy = 0.34f * sy, sz = 0.23f * sz)
+            emit(capsuleMesh, 0.18f, 0.82f, 0.94f)
         }
 
-        Math3D.setTransform(modelMatrix, px, py + 1.26f * sy, pz, rotYDeg = yaw, sx = 0.64f * sx, sy = 0.60f * sy, sz = 0.62f * sz)
-        emit(smoothSphereMesh, if (isPlayer) 1f else 0.86f, if (isPlayer) 0.84f else 0.94f, if (isPlayer) 0.72f else 1f)
+        Math3D.setTransform(modelMatrix, px, py + 1.14f * sy, pz, rotYDeg = yaw, sx = 0.74f * sx, sy = 0.66f * sy, sz = 0.70f * sz)
+        emit(smoothSphereMesh, 0.88f, 0.95f, 1f)
 
-        if (isPlayer) {
-            if (world.selectedCharacter == ExplorerCharacter.ELIF) {
-                for (side in -1..1 step 2) {
-                    val sf = side.toFloat()
-                    Math3D.setTransform(modelMatrix, px - fwdX * 0.10f + rightX * 0.32f * sf, py + 1.26f * sy, pz - fwdZ * 0.10f + rightZ * 0.32f * sf, rotYDeg = yaw, sx = 0.24f * sx, sy = 0.25f * sy, sz = 0.24f * sz)
-                    emit(smoothSphereMesh, 0.32f, 0.18f, 0.12f)
-                }
-            }
-            when (world.selectedHat) {
-                ExplorerHat.EXPLORER_CAP -> {
-                    Math3D.setTransform(modelMatrix, px, py + 1.44f * sy, pz, rotYDeg = yaw, sx = 0.66f * sx, sy = 0.36f * sy, sz = 0.66f * sz)
-                    emit(smoothSphereMesh, 1.0f, 0.76f, 0.16f)
-                }
-                ExplorerHat.STAR_CROWN -> {
-                    Math3D.setTransform(modelMatrix, px, py + 1.54f * sy, pz, rotYDeg = yaw, sx = 0.54f * sx, sy = 0.30f * sy, sz = 0.54f * sz)
-                    emit(torusMesh, 1.0f, 0.86f, 0.18f)
-                }
-                ExplorerHat.AVIATOR -> {
-                    Math3D.setTransform(modelMatrix, px, py + 1.44f * sy, pz, rotYDeg = yaw, sx = 0.66f * sx, sy = 0.38f * sy, sz = 0.66f * sz)
-                    emit(smoothSphereMesh, 0.24f, 0.62f, 0.98f)
-                }
-                ExplorerHat.NONE -> Unit
-            }
-            if (!outlinePass) {
-                if (customFaceTex != 0) {
-                    Math3D.setTransform(modelMatrix, px + fwdX * 0.33f, py + 1.26f * sy, pz + fwdZ * 0.33f, rotYDeg = yaw, sx = 0.42f * sx, sy = 0.42f * sy, sz = 1f)
-                    drawMesh(faceDiscMesh, customFaceTex, 1f, 1f, 1f, 0.12f)
-                } else {
-                    for (side in -1..1 step 2) {
-                        val sf = side.toFloat()
-                        Math3D.setTransform(modelMatrix, px + fwdX * 0.27f + rightX * 0.11f * sf, py + 1.27f * sy, pz + fwdZ * 0.27f + rightZ * 0.11f * sf, rotYDeg = yaw, sx = 0.12f * sx, sy = 0.14f * sy, sz = 0.08f * sz)
-                        emit(smoothSphereMesh, 1f, 1f, 1f, 0.55f)
-                        Math3D.setTransform(modelMatrix, px + fwdX * 0.30f + rightX * 0.11f * sf, py + 1.27f * sy, pz + fwdZ * 0.30f + rightZ * 0.11f * sf, rotYDeg = yaw, sx = 0.07f * sx, sy = 0.09f * sy, sz = 0.06f * sz)
-                        emit(smoothSphereMesh, 0.08f, 0.12f, 0.26f, 0.65f)
-                    }
-                }
-            }
-        } else {
-            // Bot antenna + glowing visor
-            Math3D.setTransform(modelMatrix, px, py + 1.66f, pz, sx = 0.08f, sy = 0.34f, sz = 0.08f)
-            emit(cylinderMesh, 0.48f, 0.58f, 0.72f)
-            Math3D.setTransform(modelMatrix, px, py + 1.86f, pz, sx = 0.18f, sy = 0.18f, sz = 0.18f)
-            emit(smoothSphereMesh, 1.0f, 0.84f, 0.22f, 0.70f)
-            if (!outlinePass) {
-                Math3D.setTransform(modelMatrix, px + fwdX * 0.26f, py + 1.27f, pz + fwdZ * 0.26f, rotYDeg = yaw, sx = 0.42f, sy = 0.16f, sz = 0.14f)
-                emit(smoothSphereMesh, 0.10f, 0.95f, 1.0f, 0.75f)
-            }
+        Math3D.setTransform(modelMatrix, px, py + 1.54f * sy, pz, sx = 0.08f, sy = 0.32f, sz = 0.08f)
+        emit(cylinderMesh, 0.48f, 0.58f, 0.72f)
+        Math3D.setTransform(modelMatrix, px, py + 1.72f * sy, pz, sx = 0.18f, sy = 0.18f, sz = 0.18f)
+        emit(smoothSphereMesh, 1.0f, 0.84f, 0.22f, 0.70f)
+        if (!outlinePass) {
+            Math3D.setTransform(modelMatrix, px + fwdX * 0.32f, py + 1.15f * sy, pz + fwdZ * 0.32f, rotYDeg = yaw, sx = 0.48f * sx, sy = 0.18f * sy, sz = 0.14f * sz)
+            emit(smoothSphereMesh, 0.10f, 0.95f, 1.0f, 0.75f)
         }
     }
 
     private fun drawPet() {
-        val px = world.petPos.x
-        val py = world.petPos.y
-        val pz = world.petPos.z
-        val yaw = world.petYawDeg
-        Math3D.setTransform(modelMatrix, px, py, pz, rotYDeg = yaw, sx = 0.42f, sy = 0.35f, sz = 0.54f)
-        if (world.selectedPet == PetCompanion.ROBOT_CAT) {
-            drawMesh(smoothSphereMesh, textures.whiteTex, 0.92f, 0.96f, 1f, 0.5f)
-        } else {
-            drawMesh(smoothSphereMesh, textures.whiteTex, 0.22f, 0.84f, 0.44f, 0.45f)
-        }
+        KidCharacterRenderer3D.drawPetCompanion3D(
+            px = world.petPos.x,
+            py = world.petPos.y,
+            pz = world.petPos.z,
+            yawDeg = world.petYawDeg,
+            worldTime = world.worldTime,
+            pet = world.selectedPet,
+            shadowPass = false,
+            outlinePass = false,
+            modelMatrix = modelMatrix,
+            mvpMatrix = mvpMatrix,
+            vpMatrix = vpMatrix,
+            outlineShader = outlineShader,
+            textures = textures,
+            smoothSphereMesh = smoothSphereMesh,
+            capsuleMesh = capsuleMesh,
+            coneMesh = coneMesh,
+            drawMesh = { m, _, r, g, b, spec -> drawMesh(m, textures.whiteTex, r, g, b, spec) }
+        )
     }
 
     private fun drawMesh(mesh: Mesh, texId: Int, r: Float, g: Float, b: Float, spec: Float) {

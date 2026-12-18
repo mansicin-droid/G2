@@ -22,7 +22,17 @@ data class GameSettings(
     val lowGraphics: Boolean = false,
     val tutorialSeen: Boolean = false,
     val bestLevel1Stars: Int = 0,
+    val bestLevel2Stars: Int = 0,
+    val bestLevel3Stars: Int = 0,
     val bestRaceStars: Int = 0,
+    val bestRace2Stars: Int = 0,
+    val bestRace3Stars: Int = 0,
+    val bestFlightStars: Int = 0,
+    val bestFlight2Stars: Int = 0,
+    val bestFlight3Stars: Int = 0,
+    val bestMarbleStars: Int = 0,
+    val bestMarble2Stars: Int = 0,
+    val bestMarble3Stars: Int = 0,
     val bestBoxingStars: Int = 0,
     val bestSoccerStars: Int = 0,
     val bestPuzzleStars: Int = 0,
@@ -51,6 +61,45 @@ data class GameSettings(
     val outfit: ExplorerOutfit get() = ExplorerOutfit.fromId(selectedOutfitId)
     val hat: ExplorerHat get() = ExplorerHat.fromId(selectedHatId)
     val pet: PetCompanion get() = PetCompanion.fromId(selectedPetId)
+
+    fun levelStars(mode: GameModeId, levelIndex: Int): Int = when (mode) {
+        GameModeId.ADVENTURE -> when (levelIndex) {
+            1 -> bestLevel1Stars
+            2 -> bestLevel2Stars
+            3 -> bestLevel3Stars
+            else -> 0
+        }
+        GameModeId.RACE -> when (levelIndex) {
+            1 -> bestRaceStars
+            2 -> bestRace2Stars
+            3 -> bestRace3Stars
+            else -> 0
+        }
+        GameModeId.FLIGHT -> when (levelIndex) {
+            1 -> bestFlightStars
+            2 -> bestFlight2Stars
+            3 -> bestFlight3Stars
+            else -> 0
+        }
+        GameModeId.MARBLE -> when (levelIndex) {
+            1 -> bestMarbleStars
+            2 -> bestMarble2Stars
+            3 -> bestMarble3Stars
+            else -> 0
+        }
+        GameModeId.BOXING -> bestBoxingStars
+        GameModeId.SOCCER -> bestSoccerStars
+        GameModeId.PUZZLE -> bestPuzzleStars
+        GameModeId.ISLAND -> 0
+    }
+
+    fun totalModeStars(mode: GameModeId): Int = if (mode.is3d) {
+        levelStars(mode, 1) + levelStars(mode, 2) + levelStars(mode, 3)
+    } else {
+        levelStars(mode, 1)
+    }
+
+    fun maxPossibleModeStars(mode: GameModeId): Int = if (mode.is3d) 9 else 3
 
     val islandDecorSlots: Map<Int, IslandDecorType>
         get() = islandDecorEncoded
@@ -81,7 +130,17 @@ class SettingsRepository(private val context: Context) {
         val LOW_GRAPHICS = booleanPreferencesKey("low_graphics")
         val TUTORIAL_SEEN = booleanPreferencesKey("tutorial_seen")
         val BEST_LEVEL_1_STARS = intPreferencesKey("best_level_1_stars")
+        val BEST_LEVEL_2_STARS = intPreferencesKey("best_level_2_stars")
+        val BEST_LEVEL_3_STARS = intPreferencesKey("best_level_3_stars")
         val BEST_RACE_STARS = intPreferencesKey("best_race_stars")
+        val BEST_RACE_2_STARS = intPreferencesKey("best_race_2_stars")
+        val BEST_RACE_3_STARS = intPreferencesKey("best_race_3_stars")
+        val BEST_FLIGHT_1_STARS = intPreferencesKey("best_flight_1_stars")
+        val BEST_FLIGHT_2_STARS = intPreferencesKey("best_flight_2_stars")
+        val BEST_FLIGHT_3_STARS = intPreferencesKey("best_flight_3_stars")
+        val BEST_MARBLE_1_STARS = intPreferencesKey("best_marble_1_stars")
+        val BEST_MARBLE_2_STARS = intPreferencesKey("best_marble_2_stars")
+        val BEST_MARBLE_3_STARS = intPreferencesKey("best_marble_3_stars")
         val BEST_BOXING_STARS = intPreferencesKey("best_boxing_stars")
         val BEST_SOCCER_STARS = intPreferencesKey("best_soccer_stars")
         val BEST_PUZZLE_STARS = intPreferencesKey("best_puzzle_stars")
@@ -111,8 +170,18 @@ class SettingsRepository(private val context: Context) {
         val today = currentDayIso()
         val storedDay = prefs[Keys.USAGE_DATE_ISO] ?: ""
         val usedSeconds = if (storedDay == today) (prefs[Keys.USED_SECONDS_TODAY] ?: 0) else 0
-        val advStars = prefs[Keys.BEST_LEVEL_1_STARS] ?: 0
-        val raceStars = prefs[Keys.BEST_RACE_STARS] ?: 0
+        val adv1 = prefs[Keys.BEST_LEVEL_1_STARS] ?: 0
+        val adv2 = prefs[Keys.BEST_LEVEL_2_STARS] ?: 0
+        val adv3 = prefs[Keys.BEST_LEVEL_3_STARS] ?: 0
+        val race1 = prefs[Keys.BEST_RACE_STARS] ?: 0
+        val race2 = prefs[Keys.BEST_RACE_2_STARS] ?: 0
+        val race3 = prefs[Keys.BEST_RACE_3_STARS] ?: 0
+        val fl1 = prefs[Keys.BEST_FLIGHT_1_STARS] ?: 0
+        val fl2 = prefs[Keys.BEST_FLIGHT_2_STARS] ?: 0
+        val fl3 = prefs[Keys.BEST_FLIGHT_3_STARS] ?: 0
+        val mb1 = prefs[Keys.BEST_MARBLE_1_STARS] ?: 0
+        val mb2 = prefs[Keys.BEST_MARBLE_2_STARS] ?: 0
+        val mb3 = prefs[Keys.BEST_MARBLE_3_STARS] ?: 0
         val boxStars = prefs[Keys.BEST_BOXING_STARS] ?: 0
         val socStars = prefs[Keys.BEST_SOCCER_STARS] ?: 0
         val puzStars = prefs[Keys.BEST_PUZZLE_STARS] ?: 0
@@ -123,12 +192,22 @@ class SettingsRepository(private val context: Context) {
             vibrationEnabled = prefs[Keys.VIBRATION_ENABLED] ?: true,
             lowGraphics = prefs[Keys.LOW_GRAPHICS] ?: false,
             tutorialSeen = prefs[Keys.TUTORIAL_SEEN] ?: false,
-            bestLevel1Stars = advStars,
-            bestRaceStars = raceStars,
+            bestLevel1Stars = adv1,
+            bestLevel2Stars = adv2,
+            bestLevel3Stars = adv3,
+            bestRaceStars = race1,
+            bestRace2Stars = race2,
+            bestRace3Stars = race3,
+            bestFlightStars = fl1,
+            bestFlight2Stars = fl2,
+            bestFlight3Stars = fl3,
+            bestMarbleStars = mb1,
+            bestMarble2Stars = mb2,
+            bestMarble3Stars = mb3,
             bestBoxingStars = boxStars,
             bestSoccerStars = socStars,
             bestPuzzleStars = puzStars,
-            totalStars = advStars + raceStars + boxStars + socStars + puzStars + bonusStars,
+            totalStars = adv1 + adv2 + adv3 + race1 + race2 + race3 + fl1 + fl2 + fl3 + mb1 + mb2 + mb3 + boxStars + socStars + puzStars + bonusStars,
             selectedCharacterId = prefs[Keys.CHAR_ID] ?: ExplorerCharacter.KAAN.id,
             selectedOutfitId = prefs[Keys.OUTFIT_ID] ?: ExplorerOutfit.SKY_BLUE.id,
             selectedHatId = prefs[Keys.HAT_ID] ?: ExplorerHat.EXPLORER_CAP.id,
@@ -172,19 +251,37 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun recordLevel1Stars(stars: Int) {
-        context.gameDataStore.edit { prefs ->
-            val clamped = stars.coerceIn(0, 3)
-            val current = prefs[Keys.BEST_LEVEL_1_STARS] ?: 0
-            if (clamped > current) prefs[Keys.BEST_LEVEL_1_STARS] = clamped
-        }
+        recordModeLevelStars(GameModeId.ADVENTURE, 1, stars)
     }
 
     suspend fun recordModeStars(mode: GameModeId, stars: Int) {
+        recordModeLevelStars(mode, 1, stars)
+    }
+
+    suspend fun recordModeLevelStars(mode: GameModeId, levelIndex: Int, stars: Int) {
         val clamped = stars.coerceIn(0, 3)
         context.gameDataStore.edit { prefs ->
             val key = when (mode) {
-                GameModeId.ADVENTURE -> Keys.BEST_LEVEL_1_STARS
-                GameModeId.RACE -> Keys.BEST_RACE_STARS
+                GameModeId.ADVENTURE -> when (levelIndex) {
+                    2 -> Keys.BEST_LEVEL_2_STARS
+                    3 -> Keys.BEST_LEVEL_3_STARS
+                    else -> Keys.BEST_LEVEL_1_STARS
+                }
+                GameModeId.RACE -> when (levelIndex) {
+                    2 -> Keys.BEST_RACE_2_STARS
+                    3 -> Keys.BEST_RACE_3_STARS
+                    else -> Keys.BEST_RACE_STARS
+                }
+                GameModeId.FLIGHT -> when (levelIndex) {
+                    2 -> Keys.BEST_FLIGHT_2_STARS
+                    3 -> Keys.BEST_FLIGHT_3_STARS
+                    else -> Keys.BEST_FLIGHT_1_STARS
+                }
+                GameModeId.MARBLE -> when (levelIndex) {
+                    2 -> Keys.BEST_MARBLE_2_STARS
+                    3 -> Keys.BEST_MARBLE_3_STARS
+                    else -> Keys.BEST_MARBLE_1_STARS
+                }
                 GameModeId.BOXING -> Keys.BEST_BOXING_STARS
                 GameModeId.SOCCER -> Keys.BEST_SOCCER_STARS
                 GameModeId.PUZZLE -> Keys.BEST_PUZZLE_STARS

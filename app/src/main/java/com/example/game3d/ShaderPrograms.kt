@@ -8,6 +8,10 @@ class SkyDomeShader {
     val uMvpMatrix: Int
     val uSunDir: Int
     val uTime: Int
+    val uHorizonColor: Int
+    val uMidColor: Int
+    val uZenithColor: Int
+    val uStarIntensity: Int
 
     init {
         val vs = """
@@ -24,28 +28,47 @@ class SkyDomeShader {
             precision mediump float;
             uniform vec3 uSunDir;
             uniform float uTime;
+            uniform vec3 uHorizonColor;
+            uniform vec3 uMidColor;
+            uniform vec3 uZenithColor;
+            uniform float uStarIntensity;
             varying vec3 vDir;
             void main() {
                 vec3 d = normalize(vDir);
                 float h = clamp(d.y * 0.88 + 0.12, 0.0, 1.0);
-                vec3 horizonCol = vec3(0.84, 0.96, 1.00);
-                vec3 midSkyCol  = vec3(0.30, 0.74, 0.99);
-                vec3 zenithCol  = vec3(0.11, 0.40, 0.86);
-                vec3 col = mix(horizonCol, midSkyCol, smoothstep(0.0, 0.36, h));
-                col = mix(col, zenithCol, smoothstep(0.34, 1.0, h));
+                vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.36, h));
+                col = mix(col, uZenithColor, smoothstep(0.34, 1.0, h));
 
-                // Soft stylized drifting cloud wisps in upper sky
-                float cloudWave1 = sin(d.x * 7.5 + uTime * 0.06) * cos(d.z * 6.5 - uTime * 0.04);
-                float cloudWave2 = sin((d.x + d.z) * 11.0 - uTime * 0.09);
-                float cloudMask = smoothstep(0.28, 0.78, cloudWave1 * 0.65 + cloudWave2 * 0.35);
-                float bandMask = smoothstep(0.06, 0.24, d.y) * (1.0 - smoothstep(0.32, 0.72, d.y));
-                col = mix(col, vec3(0.98, 0.99, 1.00), cloudMask * bandMask * 0.48);
+                // Layered stylized fluffy cumulonimbus clouds along lower sky
+                float cloudWave1 = sin(d.x * 6.5 + uTime * 0.05) * cos(d.z * 5.8 - uTime * 0.04);
+                float cloudWave2 = sin((d.x - d.z) * 10.5 - uTime * 0.08) * cos(d.y * 9.0 + 0.8);
+                float cloudWave3 = cos(d.x * 16.0 + d.z * 14.0 + uTime * 0.11) * 0.35;
+                float cloudShape = cloudWave1 * 0.52 + cloudWave2 * 0.34 + cloudWave3 * 0.28;
+                float cloudMask = smoothstep(0.14, 0.68, cloudShape);
+                float bandMask = smoothstep(-0.02, 0.20, d.y) * (1.0 - smoothstep(0.32, 0.82, d.y));
+                vec3 dayCloud = mix(vec3(0.95, 0.98, 1.00), vec3(1.00, 0.96, 0.92), smoothstep(0.2, 0.8, sunDot));
+                vec3 spaceNebula = vec3(0.58, 0.44, 0.98);
+                vec3 wispCol = mix(dayCloud, spaceNebula, uStarIntensity * 0.72);
+                col = mix(col, wispCol, cloudMask * bandMask * 0.56);
 
-                // Warm sun halo + crisp glowing sun disc
+                // Horizon atmospheric glow band
+                float horizonGlow = exp(-abs(d.y) * 7.0) * 0.22;
+                col += uHorizonColor * horizonGlow;
+
+                // Twinkling procedural stars for twilight & space worlds
+                if (uStarIntensity > 0.02) {
+                    float s1 = sin(d.x * 92.0 + 1.3) * sin(d.y * 88.0 + 2.1) * sin(d.z * 96.0);
+                    float s2 = sin(d.x * 138.0 - 0.7) * cos(d.y * 124.0 + d.z * 110.0);
+                    float twinkle = 0.6 + 0.4 * sin(uTime * 3.2 + d.x * 18.0);
+                    float starDot = (smoothstep(0.76, 0.93, s1) + smoothstep(0.82, 0.96, s2)) * twinkle;
+                    col += vec3(0.96, 0.98, 1.00) * starDot * uStarIntensity * 1.25;
+                }
+
+                // Warm sun / nebula core glow
                 float sunDot = max(dot(d, normalize(uSunDir)), 0.0);
-                float wideHalo = pow(sunDot, 5.0) * 0.28;
-                float tightHalo = pow(sunDot, 22.0) * 0.55;
-                float disc = smoothstep(0.993, 0.997, sunDot);
+                float wideHalo = pow(sunDot, 4.5) * 0.30;
+                float tightHalo = pow(sunDot, 22.0) * 0.58;
+                float disc = smoothstep(0.992, 0.997, sunDot);
                 col += vec3(1.0, 0.92, 0.66) * (wideHalo + tightHalo);
                 col = mix(col, vec3(1.0, 0.99, 0.88), disc);
                 gl_FragColor = vec4(col, 1.0);
@@ -57,6 +80,22 @@ class SkyDomeShader {
         uMvpMatrix = GLES20.glGetUniformLocation(programId, "uMvpMatrix")
         uSunDir = GLES20.glGetUniformLocation(programId, "uSunDir")
         uTime = GLES20.glGetUniformLocation(programId, "uTime")
+        uHorizonColor = GLES20.glGetUniformLocation(programId, "uHorizonColor")
+        uMidColor = GLES20.glGetUniformLocation(programId, "uMidColor")
+        uZenithColor = GLES20.glGetUniformLocation(programId, "uZenithColor")
+        uStarIntensity = GLES20.glGetUniformLocation(programId, "uStarIntensity")
+    }
+
+    fun applySkyPalette(
+        horizonR: Float = 0.84f, horizonG: Float = 0.96f, horizonB: Float = 1.00f,
+        midR: Float = 0.30f, midG: Float = 0.74f, midB: Float = 0.99f,
+        zenithR: Float = 0.11f, zenithG: Float = 0.40f, zenithB: Float = 0.86f,
+        starIntensity: Float = 0f
+    ) {
+        GLES20.glUniform3f(uHorizonColor, horizonR, horizonG, horizonB)
+        GLES20.glUniform3f(uMidColor, midR, midG, midB)
+        GLES20.glUniform3f(uZenithColor, zenithR, zenithG, zenithB)
+        GLES20.glUniform1f(uStarIntensity, starIntensity)
     }
 }
 
@@ -175,17 +214,17 @@ class StylizedWorldShader {
                 if (coords.x < 0.02 || coords.x > 0.98 || coords.y < 0.02 || coords.y > 0.98 || coords.z > 1.0) {
                     return 1.0;
                 }
-                float bias = max(0.0035 * (1.0 - ndotl), 0.0014);
+                float bias = max(0.0032 * (1.0 - ndotl), 0.0012);
                 float texel = 1.0 / 1024.0;
                 float lit = 0.0;
-                for (int ox = -1; ox <= 1; ox += 2) {
-                    for (int oy = -1; oy <= 1; oy += 2) {
-                        vec2 uv = coords.xy + vec2(float(ox), float(oy)) * texel * 1.1;
+                for (int ox = -1; ox <= 1; ox++) {
+                    for (int oy = -1; oy <= 1; oy++) {
+                        vec2 uv = coords.xy + vec2(float(ox), float(oy)) * texel * 1.15;
                         float d = unpackDepth(texture2D(uShadowMap, uv).rg);
-                        lit += (coords.z - bias <= d) ? 1.0 : 0.35;
+                        lit += (coords.z - bias <= d) ? 1.0 : 0.42;
                     }
                 }
-                return lit * 0.25;
+                return lit / 9.0;
             }
 
             void main() {
@@ -194,30 +233,37 @@ class StylizedWorldShader {
                 vec3 v = normalize(uCameraPos - vWorldPos);
                 float ndotl = dot(n, l);
 
-                // Hybrid Nintendo soft-cel shading + sky-ground hemisphere bounce
+                // Pixar / Nintendo 3-point soft wrap lighting + stylized cel highlight
                 float shadow = computeShadow(vLightSpacePos, max(ndotl, 0.0));
-                float celTerm = smoothstep(-0.08, 0.08, ndotl) * 0.56 + smoothstep(0.36, 0.54, ndotl) * 0.44;
-                float softTerm = smoothstep(-0.18, 0.72, ndotl);
-                float diffuse = mix(softTerm, celTerm, 0.52);
+                float wrapDiffuse = clamp(ndotl * 0.55 + 0.45, 0.0, 1.0);
+                float celBand = smoothstep(-0.10, 0.14, ndotl) * 0.55 + smoothstep(0.38, 0.58, ndotl) * 0.45;
+                float diffuse = mix(wrapDiffuse, celBand, 0.35);
 
                 float skyAmbient = 0.5 + 0.5 * n.y;
                 vec3 base = texture2D(uDiffuseTex, vUv).rgb * vColor * uTint.rgb;
 
-                // Cool violet-blue shadow tint vs warm sunlit bounce
-                vec3 ambientCol = mix(vec3(0.42, 0.50, 0.76), vec3(0.86, 0.94, 1.00), skyAmbient) * 0.50;
-                vec3 sunCol = vec3(1.05, 0.98, 0.86) * (diffuse * 0.76 * shadow);
+                // Warm pastel ground bounce + airy sky fill so kids & props stay vibrant
+                vec3 groundBounce = vec3(0.60, 0.58, 0.72);
+                vec3 skyFill = vec3(0.92, 0.96, 1.00);
+                vec3 ambientCol = mix(groundBounce, skyFill, skyAmbient) * 0.54;
+                vec3 sunCol = vec3(1.06, 0.99, 0.88) * (diffuse * 0.72 * shadow);
 
-                // Stylized glossy toon specular pop + crisp Fresnel rim glow
+                // Back-side cool fill light for sculpted 3D volume
+                vec3 fillDir = normalize(vec3(-l.x, 0.35, -l.z));
+                float fillTerm = max(dot(n, fillDir), 0.0) * 0.16;
+                vec3 fillCol = vec3(0.62, 0.84, 1.00) * fillTerm;
+
+                // Glossy toy clearcoat specular + crisp Fresnel rim glow
                 vec3 h = normalize(l + v);
-                float rawSpec = pow(max(dot(n, h), 0.0), 28.0);
-                float spec = mix(rawSpec, smoothstep(0.32, 0.58, rawSpec), 0.45) * uSpecularStrength * shadow;
+                float rawSpec = pow(max(dot(n, h), 0.0), 34.0);
+                float spec = mix(rawSpec, smoothstep(0.30, 0.56, rawSpec), 0.35) * uSpecularStrength * shadow;
                 float rimAngle = clamp(1.0 - max(dot(n, v), 0.0), 0.0, 1.0);
-                float rim = pow(rimAngle, 2.6) * (0.24 + 0.22 * skyAmbient);
+                float rim = pow(rimAngle, 2.8) * (0.26 + 0.22 * skyAmbient);
 
-                vec3 lit = base * (ambientCol + sunCol) + vec3(1.0, 0.98, 0.90) * spec + vec3(0.62, 0.88, 1.0) * rim;
+                vec3 lit = base * (ambientCol + sunCol + fillCol) + vec3(1.0, 0.98, 0.92) * spec + vec3(0.72, 0.92, 1.0) * rim;
 
                 float dist = length(uCameraPos - vWorldPos);
-                float fog = clamp((dist - 58.0) * uFogDensity, 0.0, 0.78);
+                float fog = clamp((dist - 64.0) * uFogDensity, 0.0, 0.76);
                 vec3 finalCol = mix(lit, uFogColor, fog);
                 gl_FragColor = vec4(finalCol, uTint.a);
             }
