@@ -23,7 +23,8 @@ sealed class UpdateCheckResult {
         val releaseNotes: String,
         val apkAssetName: String?,
         val apkSizeBytes: Long,
-        val targetUrl: String
+        val targetUrl: String,
+        val releasePageUrl: String = targetUrl
     ) : UpdateCheckResult()
     data object Error : UpdateCheckResult()
 }
@@ -75,17 +76,19 @@ class AppUpdateRepository(private val context: Context) {
                 val apkAsset = release.assets.firstOrNull {
                     it.name.endsWith(".apk", ignoreCase = true) && isTrustedGitHubUrl(it.browserDownloadUrl)
                 }
-                val safeUrl = when {
-                    apkAsset != null -> apkAsset.browserDownloadUrl
-                    isTrustedGitHubUrl(release.htmlUrl) -> release.htmlUrl
-                    else -> "https://github.com/mansicin-droid/G/releases/latest"
+                val fallbackReleasePage = if (isTrustedGitHubUrl(release.htmlUrl)) {
+                    release.htmlUrl
+                } else {
+                    "https://github.com/mansicin-droid/G/releases/latest"
                 }
+                val safeUrl = apkAsset?.browserDownloadUrl ?: fallbackReleasePage
                 UpdateCheckResult.UpdateAvailable(
                     versionTag = release.tagName,
                     releaseNotes = release.body.ifBlank { "Yeni özellikler ve iyileştirmeler hazır!" },
                     apkAssetName = apkAsset?.name,
                     apkSizeBytes = apkAsset?.size ?: 0L,
-                    targetUrl = safeUrl
+                    targetUrl = safeUrl,
+                    releasePageUrl = fallbackReleasePage
                 )
             }
         } catch (_: Throwable) {

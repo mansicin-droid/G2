@@ -23,12 +23,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.example.BuildConfig
 import com.example.ui.theme.CosmicNavy
 import com.example.ui.theme.EmeraldGrass
 import com.example.ui.theme.SunnyGold
@@ -38,6 +40,7 @@ import com.example.update.UpdateCheckResult
 fun UpdateDialog(
     updateInfo: UpdateCheckResult.UpdateAvailable,
     onApproveWithParentGate: () -> Unit,
+    onSkipVersion: () -> Unit,
     onDismiss: () -> Unit
 ) {
     Dialog(
@@ -88,6 +91,13 @@ fun UpdateDialog(
                             style = MaterialTheme.typography.titleMedium,
                             color = EmeraldGrass
                         )
+                        if (!updateInfo.apkAssetName.isNullOrBlank()) {
+                            Text(
+                                text = "Paket: ${updateInfo.apkAssetName}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
 
@@ -96,7 +106,7 @@ fun UpdateDialog(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(140.dp)
+                        .height(132.dp)
                 ) {
                     Text(
                         text = updateInfo.releaseNotes,
@@ -123,7 +133,7 @@ fun UpdateDialog(
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(54.dp)
+                            .height(52.dp)
                             .testTag("update_later_button")
                     ) {
                         Text("Sonra", style = MaterialTheme.typography.titleMedium)
@@ -134,13 +144,27 @@ fun UpdateDialog(
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier
                             .weight(1.4f)
-                            .height(54.dp)
+                            .height(52.dp)
                             .testTag("update_open_button")
                     ) {
                         Icon(Icons.Rounded.OpenInBrowser, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Güncelle", style = MaterialTheme.typography.titleLarge)
                     }
+                }
+
+                TextButton(
+                    onClick = onSkipVersion,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("update_skip_button")
+                ) {
+                    Text(
+                        text = "Bu Sürümü Atla (${updateInfo.versionTag})",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -152,5 +176,5 @@ private fun formatUpdateSubtitle(info: UpdateCheckResult.UpdateAvailable): Strin
         val mb = info.apkSizeBytes / (1024f * 1024f)
         " • %.1f MB".format(mb)
     } else ""
-    return "${info.versionTag}$sizeMb"
+    return "v${BuildConfig.VERSION_NAME} → ${info.versionTag}$sizeMb"
 }

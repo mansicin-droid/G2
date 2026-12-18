@@ -167,6 +167,9 @@ class MainViewModel @JvmOverloads constructor(
                     if (!s.tutorialSeen) {
                         _showTutorial.value = true
                     }
+                    if (s.autoUpdateEnabled) {
+                        checkForUpdates(userInitiated = false)
+                    }
                 }
             }
         }
@@ -194,7 +197,6 @@ class MainViewModel @JvmOverloads constructor(
                 }
             }
         }
-        checkForUpdates(userInitiated = false)
     }
 
     fun isDailyLimitReached(s: GameSettings): Boolean =
@@ -202,12 +204,21 @@ class MainViewModel @JvmOverloads constructor(
 
     fun checkForUpdates(userInitiated: Boolean) {
         viewModelScope.launch {
+            if (userInitiated) {
+                repo.setSkippedUpdateTag("")
+            }
             _updateState.value = UpdateCheckResult.Checking
             val result = updateRepo.checkLatestRelease()
             _updateState.value = result
-            if (userInitiated && result is UpdateCheckResult.UpdateAvailable) {
-                _showSettings.value = false
-                _showUpdateDialog.value = true
+            if (result is UpdateCheckResult.UpdateAvailable) {
+                val shouldAutoShow = !userInitiated &&
+                    settings.value.shouldAutoPromptUpdate(result.versionTag) &&
+                    !_showTutorial.value &&
+                    _currentScreen.value == AppScreen.MAIN_MENU
+                if (userInitiated || shouldAutoShow) {
+                    _showSettings.value = false
+                    _showUpdateDialog.value = true
+                }
             }
         }
     }
@@ -215,12 +226,21 @@ class MainViewModel @JvmOverloads constructor(
     fun openUpdateDialog() {
         soundEngine.playSfx(SoundEffect.BUTTON)
         if (_updateState.value is UpdateCheckResult.UpdateAvailable) {
+            _showSettings.value = false
             _showUpdateDialog.value = true
         }
     }
 
     fun dismissUpdateDialog() {
         _showUpdateDialog.value = false
+    }
+
+    fun skipUpdateVersion(tag: String) {
+        soundEngine.playSfx(SoundEffect.BUTTON)
+        _showUpdateDialog.value = false
+        viewModelScope.launch {
+            repo.setSkippedUpdateTag(tag)
+        }
     }
 
     fun requestParentGateForUpdate(url: String) {
@@ -418,6 +438,13 @@ class MainViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             repo.setTutorialSeen(true)
         }
+        val avail = _updateState.value as? UpdateCheckResult.UpdateAvailable
+        if (avail != null &&
+            settings.value.shouldAutoPromptUpdate(avail.versionTag) &&
+            _currentScreen.value == AppScreen.MAIN_MENU
+        ) {
+            _showUpdateDialog.value = true
+        }
     }
 
     fun speakTutorial(text: String) {
@@ -452,6 +479,15 @@ class MainViewModel @JvmOverloads constructor(
 
     fun toggleLowGraphics(enabled: Boolean) {
         viewModelScope.launch { repo.setLowGraphics(enabled) }
+    }
+
+    fun toggleAutoUpdate(enabled: Boolean) {
+        viewModelScope.launch {
+            repo.setAutoUpdateEnabled(enabled)
+            if (enabled) {
+                checkForUpdates(userInitiated = false)
+            }
+        }
     }
 
     fun toggleOnlineEnabled(enabled: Boolean) {

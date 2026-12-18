@@ -14,9 +14,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Vibration
@@ -52,7 +54,9 @@ fun SettingsDialog(
     onToggleSfx: (Boolean) -> Unit,
     onToggleVibration: (Boolean) -> Unit,
     onToggleLowGraphics: (Boolean) -> Unit,
+    onToggleAutoUpdate: (Boolean) -> Unit,
     onCheckUpdates: () -> Unit,
+    onOpenUpdateDialog: () -> Unit,
     onDismiss: () -> Unit
 ) {
     Dialog(
@@ -132,6 +136,15 @@ fun SettingsDialog(
                     onCheckedChange = onToggleLowGraphics
                 )
 
+                SettingSwitchRow(
+                    icon = Icons.Rounded.Autorenew,
+                    title = "Otomatik Güncelleme Kontrolü",
+                    subtitle = "Açılışta yeni sürüm varsa otomatik bildir",
+                    checked = settings.autoUpdateEnabled,
+                    testTag = "toggle_auto_update",
+                    onCheckedChange = onToggleAutoUpdate
+                )
+
                 val statusLabel = when (updateState) {
                     UpdateCheckResult.Checking -> "Kontrol ediliyor..."
                     UpdateCheckResult.Offline -> "İnternet yok — çevrimdışı mod aktif"
@@ -141,12 +154,35 @@ fun SettingsDialog(
                     UpdateCheckResult.Idle -> "Sürüm: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
                 }
 
+                if (updateState is UpdateCheckResult.UpdateAvailable) {
+                    Button(
+                        onClick = onOpenUpdateDialog,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SunnyGold,
+                            contentColor = CosmicNavy
+                        ),
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("open_available_update_button")
+                    ) {
+                        Icon(Icons.Rounded.NewReleases, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Yeni Sürüm Hazır (${updateState.versionTag}) • İndir / Aç",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+
                 OutlinedButton(
                     onClick = onCheckUpdates,
+                    enabled = updateState !is UpdateCheckResult.Checking,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp)
+                        .height(52.dp)
                         .testTag("check_updates_button")
                 ) {
                     Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = SkyHorizon)

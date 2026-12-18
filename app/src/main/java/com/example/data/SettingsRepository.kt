@@ -43,7 +43,9 @@ data class GameSettings(
     val presetNickname: String = "Cesur Kartal",
     val presetAvatarId: String = "avatar_kaan",
     val failedAnimalAttempts: Int = 0,
-    val animalLockUntilMs: Long = 0L
+    val animalLockUntilMs: Long = 0L,
+    val autoUpdateEnabled: Boolean = true,
+    val skippedUpdateTag: String = ""
 ) {
     val character: ExplorerCharacter get() = ExplorerCharacter.fromId(selectedCharacterId)
     val outfit: ExplorerOutfit get() = ExplorerOutfit.fromId(selectedOutfitId)
@@ -65,6 +67,9 @@ data class GameSettings(
 
     val isDailyQuestCompletedToday: Boolean
         get() = dailyQuestDoneDate == usageDateIso && usageDateIso.isNotBlank()
+
+    fun shouldAutoPromptUpdate(versionTag: String): Boolean =
+        autoUpdateEnabled && versionTag.isNotBlank() && versionTag != skippedUpdateTag
 }
 
 class SettingsRepository(private val context: Context) {
@@ -98,6 +103,8 @@ class SettingsRepository(private val context: Context) {
         val PRESET_AVATAR_ID = stringPreferencesKey("preset_avatar_id")
         val FAILED_ANIMAL_ATTEMPTS = intPreferencesKey("failed_animal_attempts")
         val ANIMAL_LOCK_UNTIL_MS = longPreferencesKey("animal_lock_until_ms")
+        val AUTO_UPDATE_ENABLED = booleanPreferencesKey("auto_update_enabled")
+        val SKIPPED_UPDATE_TAG = stringPreferencesKey("skipped_update_tag")
     }
 
     val settingsFlow: Flow<GameSettings> = context.gameDataStore.data.map { prefs ->
@@ -138,7 +145,9 @@ class SettingsRepository(private val context: Context) {
             presetNickname = prefs[Keys.PRESET_NICKNAME] ?: "Cesur Kartal",
             presetAvatarId = prefs[Keys.PRESET_AVATAR_ID] ?: "avatar_kaan",
             failedAnimalAttempts = prefs[Keys.FAILED_ANIMAL_ATTEMPTS] ?: 0,
-            animalLockUntilMs = prefs[Keys.ANIMAL_LOCK_UNTIL_MS] ?: 0L
+            animalLockUntilMs = prefs[Keys.ANIMAL_LOCK_UNTIL_MS] ?: 0L,
+            autoUpdateEnabled = prefs[Keys.AUTO_UPDATE_ENABLED] ?: true,
+            skippedUpdateTag = prefs[Keys.SKIPPED_UPDATE_TAG] ?: ""
         )
     }
 
@@ -295,6 +304,14 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.FAILED_ANIMAL_ATTEMPTS] = 0
             prefs[Keys.ANIMAL_LOCK_UNTIL_MS] = 0L
         }
+    }
+
+    suspend fun setAutoUpdateEnabled(enabled: Boolean) {
+        context.gameDataStore.edit { it[Keys.AUTO_UPDATE_ENABLED] = enabled }
+    }
+
+    suspend fun setSkippedUpdateTag(tag: String) {
+        context.gameDataStore.edit { it[Keys.SKIPPED_UPDATE_TAG] = tag }
     }
 
     suspend fun clearAllLocalData() {

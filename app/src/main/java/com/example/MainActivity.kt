@@ -276,7 +276,9 @@ class MainActivity : ComponentActivity() {
                             onToggleSfx = viewModel::toggleSfx,
                             onToggleVibration = viewModel::toggleVibration,
                             onToggleLowGraphics = viewModel::toggleLowGraphics,
+                            onToggleAutoUpdate = viewModel::toggleAutoUpdate,
                             onCheckUpdates = { viewModel.checkForUpdates(userInitiated = true) },
+                            onOpenUpdateDialog = viewModel::openUpdateDialog,
                             onDismiss = viewModel::closeSettings
                         )
                     }
@@ -369,6 +371,9 @@ class MainActivity : ComponentActivity() {
                             updateInfo = availableUpdate,
                             onApproveWithParentGate = {
                                 viewModel.requestParentGateForUpdate(availableUpdate.targetUrl)
+                            },
+                            onSkipVersion = {
+                                viewModel.skipUpdateVersion(availableUpdate.versionTag)
                             },
                             onDismiss = viewModel::dismissUpdateDialog
                         )
