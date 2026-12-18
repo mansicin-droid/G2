@@ -33,6 +33,7 @@ import com.example.social.ChatMessage
 import com.example.social.ChatThread
 import com.example.social.SocialRepository
 import com.example.social.authStateFlow
+import com.example.social.safeFirebaseAuth
 import com.example.social.signOutGoogle
 import com.example.ui.AdventureScreen
 import com.example.ui.CharacterStudioDialog
@@ -51,6 +52,7 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -79,8 +81,11 @@ class MainActivity : ComponentActivity() {
                 val pendingParentGateUrl by viewModel.pendingParentGateUrl.collectAsStateWithLifecycle()
                 val menuBanner by viewModel.menuBanner.collectAsStateWithLifecycle()
 
-                val authUser by Firebase.auth.authStateFlow().collectAsStateWithLifecycle(
-                    initialValue = Firebase.auth.currentUser
+                val firebaseAuth = remember(context) { safeFirebaseAuth(context) }
+                val authUser by remember(firebaseAuth) {
+                    firebaseAuth?.authStateFlow() ?: flowOf(null)
+                }.collectAsStateWithLifecycle(
+                    initialValue = firebaseAuth?.currentUser
                 )
 
                 // Live Co-op transform sync & disconnect-to-menu monitor while in Online match

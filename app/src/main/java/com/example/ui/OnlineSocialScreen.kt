@@ -69,6 +69,7 @@ import com.example.social.SocialRepository
 import com.example.social.SocialViewModel
 import com.example.social.UiState
 import com.example.social.authStateFlow
+import com.example.social.safeFirebaseAuth
 import com.example.social.signOutGoogle
 import com.example.ui.theme.BerryPurple
 import com.example.ui.theme.CoralAction
@@ -80,6 +81,7 @@ import com.example.ui.theme.SunnyGold
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.flow.flowOf
 
 @Composable
 fun OnlineSocialRoute(
@@ -94,8 +96,11 @@ fun OnlineSocialRoute(
         onExitToMenu()
     }
 
-    val auth = Firebase.auth
-    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+    val context = LocalContext.current
+    val auth = remember(context) { safeFirebaseAuth(context) }
+    val currentUser by remember(auth) {
+        auth?.authStateFlow() ?: flowOf(null)
+    }.collectAsStateWithLifecycle(initialValue = auth?.currentUser)
     val user = currentUser
 
     if (user == null) {
