@@ -46,7 +46,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
@@ -59,7 +63,9 @@ import com.example.ui.theme.CosmicNavy
 import com.example.ui.theme.EmeraldGrass
 import com.example.ui.theme.SkyHorizon
 import com.example.ui.theme.SunnyGold
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 
 private class SoccerEntity(
     var x: Float,
@@ -241,76 +247,147 @@ fun SoccerScreen(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
+            val ink = Color(0xFF121D3D)
 
-            // Alternating mowed grass stripes
-            val stripeCount = 8
-            val stripeW = w / stripeCount
-            for (i in 0 until stripeCount) {
-                drawRect(
-                    color = if (i % 2 == 0) Color(0xFF28A94E) else Color(0xFF219644),
-                    topLeft = Offset(i * stripeW, 0f),
-                    size = Size(stripeW + 1f, h)
-                )
-            }
+            // Outer Stadium Track Border + Mowed Pitch Stripes
+            drawRect(color = Color(0xFF176632), topLeft = Offset.Zero, size = Size(w, h))
 
-            // White field markings
             val marginX = w * 0.06f
             val marginY = h * 0.08f
             val fieldW = w - marginX * 2f
             val fieldH = h - marginY * 2f
+
+            val stripeCount = 10
+            val stripeW = fieldW / stripeCount
+            for (i in 0 until stripeCount) {
+                drawRect(
+                    color = if (i % 2 == 0) Color(0xFF2CB555) else Color(0xFF249E48),
+                    topLeft = Offset(marginX + i * stripeW, marginY),
+                    size = Size(stripeW + 1f, fieldH)
+                )
+            }
+
+            // Stadium floodlight sheen over center pitch
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x33FFF8C9), Color.Transparent),
+                    center = Offset(w * 0.5f, h * 0.5f),
+                    radius = w * 0.45f
+                ),
+                radius = w * 0.45f,
+                center = Offset(w * 0.5f, h * 0.5f)
+            )
+
+            // Crisp Pitch Line Markings
+            val lineCol = Color.White.copy(alpha = 0.88f)
             drawRect(
-                color = Color.White.copy(alpha = 0.85f),
+                color = lineCol,
                 topLeft = Offset(marginX, marginY),
                 size = Size(fieldW, fieldH),
                 style = Stroke(width = 5f)
             )
+            // Halfway line + center circle + center spot
             drawLine(
-                color = Color.White.copy(alpha = 0.85f),
+                color = lineCol,
                 start = Offset(w / 2f, marginY),
                 end = Offset(w / 2f, h - marginY),
                 strokeWidth = 5f
             )
             drawCircle(
-                color = Color.White.copy(alpha = 0.85f),
+                color = lineCol,
                 radius = h * 0.16f,
                 center = Offset(w / 2f, h / 2f),
                 style = Stroke(width = 5f)
             )
+            drawCircle(color = lineCol, radius = 7f, center = Offset(w / 2f, h / 2f))
 
-            // Left & Right Goals
-            drawRoundRect(
-                color = SkyHorizon.copy(alpha = 0.45f),
-                topLeft = Offset(w * 0.01f, h * 0.33f),
-                size = Size(w * 0.05f, h * 0.34f),
-                cornerRadius = CornerRadius(12f, 12f)
+            // Left & Right Penalty Boxes + Goal Boxes + Penalty Spots
+            val penW = fieldW * 0.14f
+            val penH = fieldH * 0.54f
+            val penTop = h * 0.5f - penH * 0.5f
+            drawRect(color = lineCol, topLeft = Offset(marginX, penTop), size = Size(penW, penH), style = Stroke(width = 4.5f))
+            drawRect(color = lineCol, topLeft = Offset(w - marginX - penW, penTop), size = Size(penW, penH), style = Stroke(width = 4.5f))
+            drawCircle(color = lineCol, radius = 6f, center = Offset(marginX + penW * 0.72f, h * 0.5f))
+            drawCircle(color = lineCol, radius = 6f, center = Offset(w - marginX - penW * 0.72f, h * 0.5f))
+
+            // Corner Arcs
+            val cornerR = h * 0.04f
+            for ((cx, cy, startDeg) in listOf(
+                Triple(marginX, marginY, 0f),
+                Triple(w - marginX, marginY, 90f),
+                Triple(w - marginX, h - marginY, 180f),
+                Triple(marginX, h - marginY, 270f)
+            )) {
+                drawArc(
+                    color = lineCol,
+                    startAngle = startDeg,
+                    sweepAngle = 90f,
+                    useCenter = false,
+                    topLeft = Offset(cx - cornerR, cy - cornerR),
+                    size = Size(cornerR * 2f, cornerR * 2f),
+                    style = Stroke(width = 4f)
+                )
+            }
+
+            // Left & Right 3D Goals with Crosshatch Nets
+            drawGoalNet(
+                topLeft = Offset(w * 0.012f, h * 0.33f),
+                size = Size(w * 0.048f, h * 0.34f),
+                teamTint = SkyHorizon,
+                ink = ink
             )
-            drawRoundRect(
-                color = CoralAction.copy(alpha = 0.45f),
+            drawGoalNet(
                 topLeft = Offset(w * 0.94f, h * 0.33f),
-                size = Size(w * 0.05f, h * 0.34f),
-                cornerRadius = CornerRadius(12f, 12f)
+                size = Size(w * 0.048f, h * 0.34f),
+                teamTint = CoralAction,
+                ink = ink
             )
 
-            // Players
-            val pRadius = h * 0.052f
-            // Player (Custom Outfit Color + Gold Ring)
-            drawCircle(SunnyGold, radius = pRadius * 1.24f, center = Offset(player.x * w, player.y * h))
-            drawCircle(settings.outfit.primaryColor, radius = pRadius, center = Offset(player.x * w, player.y * h))
-            // Ally Bot
-            drawCircle(Color.White, radius = pRadius * 1.15f, center = Offset(allyBot.x * w, allyBot.y * h))
-            drawCircle(SkyHorizon, radius = pRadius * 0.95f, center = Offset(allyBot.x * w, allyBot.y * h))
-            // Opponent Bots
-            drawCircle(Color.White, radius = pRadius * 1.15f, center = Offset(oppBot1.x * w, oppBot1.y * h))
-            drawCircle(CoralAction, radius = pRadius * 0.95f, center = Offset(oppBot1.x * w, oppBot1.y * h))
-            drawCircle(Color.White, radius = pRadius * 1.15f, center = Offset(oppBot2.x * w, oppBot2.y * h))
-            drawCircle(CoralAction, radius = pRadius * 0.95f, center = Offset(oppBot2.x * w, oppBot2.y * h))
+            // Players (Cel-Shaded Top-Down Cartoon Style)
+            val pRadius = h * 0.054f
+            drawSoccerPlayer(
+                center = Offset(player.x * w, player.y * h),
+                radius = pRadius,
+                jerseyColor = settings.outfit.primaryColor,
+                haloColor = SunnyGold,
+                skinOrVisor = Color(0xFFFFD8B8),
+                isBot = false,
+                ink = ink
+            )
+            drawSoccerPlayer(
+                center = Offset(allyBot.x * w, allyBot.y * h),
+                radius = pRadius * 0.94f,
+                jerseyColor = SkyHorizon,
+                haloColor = Color.White,
+                skinOrVisor = Color(0xFF3BF2FF),
+                isBot = true,
+                ink = ink
+            )
+            drawSoccerPlayer(
+                center = Offset(oppBot1.x * w, oppBot1.y * h),
+                radius = pRadius * 0.94f,
+                jerseyColor = CoralAction,
+                haloColor = Color.White,
+                skinOrVisor = Color(0xFFFFE066),
+                isBot = true,
+                ink = ink
+            )
+            drawSoccerPlayer(
+                center = Offset(oppBot2.x * w, oppBot2.y * h),
+                radius = pRadius * 0.94f,
+                jerseyColor = Color(0xFFE0483E),
+                haloColor = Color.White,
+                skinOrVisor = Color(0xFFFFE066),
+                isBot = true,
+                ink = ink
+            )
 
-            // Soccer Ball
-            val bx = ball.x * w
-            val by = ball.y * h
-            drawCircle(Color(0x33000000), radius = h * 0.036f, center = Offset(bx + 4f, by + 5f))
-            drawCircle(Color.White, radius = h * 0.034f, center = Offset(bx, by))
-            drawCircle(CosmicNavy, radius = h * 0.014f, center = Offset(bx, by))
+            // Classic Pentagon-Paneled Soccer Ball
+            drawSoccerBall(
+                center = Offset(ball.x * w, ball.y * h),
+                radius = h * 0.036f,
+                ink = ink
+            )
         }
 
         // Top Scoreboard HUD
@@ -502,4 +579,156 @@ private fun runBot(
     val dist = hypot(dx, dy).coerceAtLeast(0.001f)
     bot.x += (dx / dist) * speed * dt
     bot.y += (dy / dist) * speed * dt
+}
+
+private fun DrawScope.drawGoalNet(
+    topLeft: Offset,
+    size: Size,
+    teamTint: Color,
+    ink: Color
+) {
+    drawRoundRect(
+        color = teamTint.copy(alpha = 0.28f),
+        topLeft = topLeft,
+        size = size,
+        cornerRadius = CornerRadius(12f, 12f)
+    )
+    // Net mesh grid
+    val cols = 3
+    val rows = 8
+    for (c in 1 until cols) {
+        val x = topLeft.x + (size.width / cols) * c
+        drawLine(Color.White.copy(alpha = 0.45f), Offset(x, topLeft.y), Offset(x, topLeft.y + size.height), strokeWidth = 2f)
+    }
+    for (r in 1 until rows) {
+        val y = topLeft.y + (size.height / rows) * r
+        drawLine(Color.White.copy(alpha = 0.45f), Offset(topLeft.x, y), Offset(topLeft.x + size.width, y), strokeWidth = 2f)
+    }
+    drawRoundRect(
+        color = Color.White,
+        topLeft = topLeft,
+        size = size,
+        cornerRadius = CornerRadius(12f, 12f),
+        style = Stroke(width = 7f)
+    )
+    drawRoundRect(
+        color = ink,
+        topLeft = topLeft,
+        size = size,
+        cornerRadius = CornerRadius(12f, 12f),
+        style = Stroke(width = 2.5f)
+    )
+}
+
+private fun DrawScope.drawSoccerPlayer(
+    center: Offset,
+    radius: Float,
+    jerseyColor: Color,
+    haloColor: Color,
+    skinOrVisor: Color,
+    isBot: Boolean,
+    ink: Color
+) {
+    // Ground shadow
+    drawOval(
+        color = Color(0x44081229),
+        topLeft = Offset(center.x - radius * 1.1f, center.y + radius * 0.45f),
+        size = Size(radius * 2.2f, radius * 0.78f)
+    )
+    // Active / team ring
+    drawCircle(
+        color = haloColor.copy(alpha = 0.85f),
+        radius = radius * 1.24f,
+        center = center,
+        style = Stroke(width = 5f)
+    )
+    // Shaded Jersey Body
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color.White.copy(alpha = 0.48f), jerseyColor),
+            center = Offset(center.x - radius * 0.25f, center.y - radius * 0.25f),
+            radius = radius * 1.3f
+        ),
+        radius = radius,
+        center = center
+    )
+    drawCircle(jerseyColor, radius = radius, center = center, alpha = 0.55f)
+    drawCircle(ink, radius = radius, center = center, style = Stroke(width = 4.2f))
+
+    // Center Head / Visor Cap
+    if (isBot) {
+        drawRoundRect(
+            color = Color(0xFFEAF4FF),
+            topLeft = Offset(center.x - radius * 0.52f, center.y - radius * 0.48f),
+            size = Size(radius * 1.04f, radius * 0.86f),
+            cornerRadius = CornerRadius(12f, 12f)
+        )
+        drawRoundRect(
+            color = ink,
+            topLeft = Offset(center.x - radius * 0.52f, center.y - radius * 0.48f),
+            size = Size(radius * 1.04f, radius * 0.86f),
+            cornerRadius = CornerRadius(12f, 12f),
+            style = Stroke(width = 3f)
+        )
+        drawRoundRect(
+            color = CosmicNavy,
+            topLeft = Offset(center.x - radius * 0.38f, center.y - radius * 0.20f),
+            size = Size(radius * 0.76f, radius * 0.28f),
+            cornerRadius = CornerRadius(8f, 8f)
+        )
+        drawCircle(skinOrVisor, radius = radius * 0.10f, center = Offset(center.x - radius * 0.16f, center.y - radius * 0.06f))
+        drawCircle(skinOrVisor, radius = radius * 0.10f, center = Offset(center.x + radius * 0.16f, center.y - radius * 0.06f))
+    } else {
+        drawCircle(skinOrVisor, radius = radius * 0.52f, center = Offset(center.x, center.y - radius * 0.06f))
+        drawCircle(ink, radius = radius * 0.52f, center = Offset(center.x, center.y - radius * 0.06f), style = Stroke(width = 3.2f))
+        // Hair arc
+        drawArc(
+            color = Color(0xFF3E2417),
+            startAngle = 190f,
+            sweepAngle = 160f,
+            useCenter = true,
+            topLeft = Offset(center.x - radius * 0.52f, center.y - radius * 0.58f),
+            size = Size(radius * 1.04f, radius * 0.65f)
+        )
+        drawCircle(ink, radius = radius * 0.08f, center = Offset(center.x - radius * 0.17f, center.y - radius * 0.04f))
+        drawCircle(ink, radius = radius * 0.08f, center = Offset(center.x + radius * 0.17f, center.y - radius * 0.04f))
+    }
+}
+
+private fun DrawScope.drawSoccerBall(
+    center: Offset,
+    radius: Float,
+    ink: Color
+) {
+    // Contact shadow
+    drawOval(
+        color = Color(0x4D081229),
+        topLeft = Offset(center.x - radius * 0.9f, center.y + radius * 0.35f),
+        size = Size(radius * 1.85f, radius * 0.85f)
+    )
+    // Shaded white sphere
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color.White, Color(0xFFD5E1F2)),
+            center = Offset(center.x - radius * 0.32f, center.y - radius * 0.32f),
+            radius = radius * 1.45f
+        ),
+        radius = radius,
+        center = center
+    )
+    // Center pentagon & radiating seams
+    val pentPath = Path()
+    for (i in 0 until 5) {
+        val a = -Math.PI / 2.0 + i * (2.0 * Math.PI / 5.0)
+        val px = center.x + cos(a).toFloat() * radius * 0.42f
+        val py = center.y + sin(a).toFloat() * radius * 0.42f
+        if (i == 0) pentPath.moveTo(px, py) else pentPath.lineTo(px, py)
+        val ex = center.x + cos(a).toFloat() * radius * 0.94f
+        val ey = center.y + sin(a).toFloat() * radius * 0.94f
+        drawLine(ink, Offset(px, py), Offset(ex, ey), strokeWidth = 2.6f, cap = StrokeCap.Round)
+    }
+    pentPath.close()
+    drawPath(pentPath, color = ink)
+    drawCircle(ink, radius = radius, center = center, style = Stroke(width = 3.5f))
+    drawCircle(Color.White.copy(alpha = 0.85f), radius = radius * 0.20f, center = Offset(center.x - radius * 0.36f, center.y - radius * 0.36f))
 }

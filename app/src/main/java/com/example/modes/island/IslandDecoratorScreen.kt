@@ -2,6 +2,7 @@ package com.example.modes.island
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,9 +46,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.audio.SoundEffect
 import com.example.data.GameSettings
 import com.example.data.IslandDecorType
@@ -74,11 +82,22 @@ fun IslandDecoratorScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(listOf(Color(0xFF9ED7FF), SkyLight, Color(0xFFDDF7E8)))
-            )
-            .safeDrawingPadding()
+            .background(Color(0xFF9ED7FF))
     ) {
+        Image(
+            painter = painterResource(id = R.drawable.img_island_decor_bg_1797601149807),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(listOf(Color(0x44FFFFFF), Color(0x229ED7FF), Color(0x55DDF7E8)))
+                )
+                .safeDrawingPadding()
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -123,32 +142,105 @@ fun IslandDecoratorScreen(
                         .fillMaxWidth()
                         .weight(1f)
                         .clip(RoundedCornerShape(28.dp))
-                        .background(Brush.verticalGradient(listOf(Color(0xFF5DC4FF), Color(0xFFA8E4FF))))
+                        .border(3.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(28.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xAA4BB8FF), Color(0x88AEE7FF))))
                 ) {
-                    // Floating Island Artwork
+                    // Sculpted Cartoon Floating Sky Island Artwork
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val w = size.width
                         val h = size.height
+                        val ink = Color(0xFF1A284A)
 
-                        // Rocky island underside
-                        drawOval(
-                            color = Color(0xFF8C6244),
-                            topLeft = Offset(w * 0.14f, h * 0.44f),
-                            size = Size(w * 0.72f, h * 0.46f)
+                        // Soft sky sun halo & puffy clouds behind island
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0x77FFF6C2), Color.Transparent),
+                                center = Offset(w * 0.22f, h * 0.20f),
+                                radius = h * 0.36f
+                            ),
+                            radius = h * 0.36f,
+                            center = Offset(w * 0.22f, h * 0.20f)
                         )
-                        // Lush green grass cap
+                        for ((cx, cy, cr) in listOf(
+                            Triple(0.18f, 0.24f, 0.08f),
+                            Triple(0.24f, 0.22f, 0.10f),
+                            Triple(0.80f, 0.20f, 0.09f),
+                            Triple(0.86f, 0.23f, 0.07f)
+                        )) {
+                            drawCircle(Color.White.copy(alpha = 0.78f), radius = h * cr, center = Offset(w * cx, h * cy))
+                        }
+
+                        // Tapered Rocky Underside Cliff
+                        val rockPath = Path().apply {
+                            moveTo(w * 0.14f, h * 0.50f)
+                            lineTo(w * 0.86f, h * 0.50f)
+                            lineTo(w * 0.76f, h * 0.74f)
+                            lineTo(w * 0.58f, h * 0.88f)
+                            lineTo(w * 0.44f, h * 0.84f)
+                            lineTo(w * 0.28f, h * 0.76f)
+                            close()
+                        }
+                        drawPath(
+                            path = rockPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color(0xFFA6734F), Color(0xFF77503B)),
+                                startY = h * 0.48f,
+                                endY = h * 0.90f
+                            )
+                        )
+                        drawPath(path = rockPath, color = ink, style = Stroke(width = 4.5f, join = StrokeJoin.Round))
+
+                        // Rock cliff facet highlights & glowing sky crystals
+                        val crystalPath = Path().apply {
+                            moveTo(w * 0.47f, h * 0.82f)
+                            lineTo(w * 0.52f, h * 0.95f)
+                            lineTo(w * 0.56f, h * 0.82f)
+                            close()
+                        }
+                        drawPath(crystalPath, color = Color(0xFF43E8FF))
+                        drawPath(crystalPath, color = ink, style = Stroke(width = 3f, join = StrokeJoin.Round))
+
+                        // Sparkling Cascading Waterfall on right cliff
                         drawRoundRect(
-                            color = EmeraldGrass,
+                            brush = Brush.verticalGradient(listOf(Color(0xFF6AE8FF), Color(0x88CCF9FF))),
+                            topLeft = Offset(w * 0.73f, h * 0.56f),
+                            size = Size(w * 0.06f, h * 0.26f),
+                            cornerRadius = CornerRadius(14f, 14f)
+                        )
+                        drawCircle(Color.White.copy(alpha = 0.85f), radius = h * 0.045f, center = Offset(w * 0.76f, h * 0.82f))
+
+                        // Lush Layered Grassy Meadow Cap
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(listOf(Color(0xFF33B958), Color(0xFF1F9240))),
                             topLeft = Offset(w * 0.08f, h * 0.34f),
-                            size = Size(w * 0.84f, h * 0.36f),
-                            cornerRadius = CornerRadius(90f, 90f)
+                            size = Size(w * 0.84f, h * 0.34f),
+                            cornerRadius = CornerRadius(92f, 92f)
                         )
                         drawRoundRect(
-                            color = Color(0xFF6AE07A),
-                            topLeft = Offset(w * 0.13f, h * 0.36f),
-                            size = Size(w * 0.74f, h * 0.22f),
-                            cornerRadius = CornerRadius(70f, 70f)
+                            color = ink,
+                            topLeft = Offset(w * 0.08f, h * 0.34f),
+                            size = Size(w * 0.84f, h * 0.34f),
+                            cornerRadius = CornerRadius(92f, 92f),
+                            style = Stroke(width = 4.5f)
                         )
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(listOf(Color(0xFF7CF07F), Color(0xFF45CE63))),
+                            topLeft = Offset(w * 0.12f, h * 0.36f),
+                            size = Size(w * 0.76f, h * 0.21f),
+                            cornerRadius = CornerRadius(72f, 72f)
+                        )
+
+                        // Tiny colorful meadow wildflowers
+                        for ((fx, fy, col) in listOf(
+                            Triple(0.16f, 0.44f, SunnyGold),
+                            Triple(0.32f, 0.56f, Color(0xFFFF7EB6)),
+                            Triple(0.68f, 0.41f, Color.White),
+                            Triple(0.84f, 0.48f, SunnyGold),
+                            Triple(0.50f, 0.62f, Color(0xFF7EE8FF))
+                        )) {
+                            drawCircle(col, radius = h * 0.014f, center = Offset(w * fx, h * fy))
+                            drawCircle(SunnyGold, radius = h * 0.006f, center = Offset(w * fx, h * fy))
+                        }
                     }
 
                     // 2x3 Decorative Slot Grid positioned over the meadow
@@ -322,5 +414,6 @@ fun IslandDecoratorScreen(
                 }
             }
         }
+    }
     }
 }

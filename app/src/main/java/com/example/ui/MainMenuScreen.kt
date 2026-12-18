@@ -2,6 +2,7 @@ package com.example.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,13 +23,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Group
-import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.Settings
@@ -189,8 +190,8 @@ private fun HeroArtCard(
 ) {
     Card(
         shape = RoundedCornerShape(26.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-        modifier = modifier
+        elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
+        modifier = modifier.border(2.5.dp, Color.White.copy(alpha = 0.80f), RoundedCornerShape(26.dp))
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Image(
@@ -447,7 +448,7 @@ private fun MenuModesAndActionsColumn(
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.weight(0.85f).height(52.dp).testTag("tutorial_button")
             ) {
-                Icon(Icons.Rounded.HelpOutline, contentDescription = "Öğretici", tint = SkyHorizon)
+                Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = "Öğretici", tint = SkyHorizon)
                 Spacer(Modifier.width(4.dp))
                 Text("Nasıl?", color = CosmicNavy)
             }
@@ -485,7 +486,7 @@ private fun ModeTileCard(
 ) {
     val icon: ImageVector = when (mode) {
         GameModeId.ADVENTURE -> Icons.Rounded.Explore
-        GameModeId.RACE -> Icons.Rounded.DirectionsRun
+        GameModeId.RACE -> Icons.AutoMirrored.Rounded.DirectionsRun
         GameModeId.BOXING -> Icons.Rounded.SportsMma
         GameModeId.SOCCER -> Icons.Rounded.SportsSoccer
         GameModeId.PUZZLE -> Icons.Rounded.Extension
@@ -495,9 +496,10 @@ private fun ModeTileCard(
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 3.dp,
-        shadowElevation = 4.dp,
+        tonalElevation = 4.dp,
+        shadowElevation = 6.dp,
         modifier = modifier
+            .border(1.5.dp, mode.accentColor.copy(alpha = 0.30f), RoundedCornerShape(20.dp))
             .testTag("mode_card_${mode.id}")
             .clickable { onClick() }
     ) {

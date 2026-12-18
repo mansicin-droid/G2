@@ -20,6 +20,7 @@ class TextureBundle {
     val woodTex: Int = createWoodTexture()
     val waterTex: Int = createWaterTexture()
     val rainbowTex: Int = createRainbowTexture()
+    val raceTrackTex: Int = createRaceTrackTexture()
     val whiteTex: Int = createWhiteTexture()
 
     private fun uploadBitmap(bitmap: Bitmap, repeat: Boolean = true): Int {
@@ -222,5 +223,65 @@ class TextureBundle {
             canvas.drawRect(x, 0f, x + 10f, size.toFloat(), shine)
         }
         return uploadBitmap(bmp, repeat = false)
+    }
+
+    private fun createRaceTrackTexture(): Int {
+        val size = 512
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+
+        val deckPaint = Paint().apply {
+            shader = LinearGradient(
+                0f, 0f, size.toFloat(), 0f,
+                intArrayOf(
+                    Color.rgb(44, 134, 232),
+                    Color.rgb(66, 174, 252),
+                    Color.rgb(44, 134, 232)
+                ),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), deckPaint)
+
+        // Subtle longitudinal grid lines for speed sense
+        val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(42, 220, 246, 255)
+            strokeWidth = 3f
+        }
+        for (xStep in 64 until size step 64) {
+            canvas.drawLine(xStep.toFloat(), 0f, xStep.toFloat(), size.toFloat(), gridPaint)
+        }
+        for (yStep in 0 until size step 64) {
+            canvas.drawLine(0f, yStep.toFloat(), size.toFloat(), yStep.toFloat(), gridPaint)
+        }
+
+        // Crisp side curb stripes (gold/white alternating)
+        val curbW = 28f
+        val segH = size / 8f
+        val curbPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (i in 0 until 8) {
+            curbPaint.color = if (i % 2 == 0) Color.rgb(255, 214, 58) else Color.WHITE
+            canvas.drawRect(0f, i * segH, curbW, (i + 1) * segH, curbPaint)
+            canvas.drawRect(size - curbW, i * segH, size.toFloat(), (i + 1) * segH, curbPaint)
+        }
+
+        // Center dashed lane guide
+        val dashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(215, 255, 255, 255)
+        }
+        for (i in 0 until 4) {
+            val top = i * (size / 4f) + 18f
+            canvas.drawRoundRect(
+                size * 0.5f - 9f,
+                top,
+                size * 0.5f + 9f,
+                top + 76f,
+                9f,
+                9f,
+                dashPaint
+            )
+        }
+        return uploadBitmap(bmp)
     }
 }

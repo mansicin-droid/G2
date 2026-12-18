@@ -204,6 +204,9 @@ class MainViewModel @JvmOverloads constructor(
 
     fun checkForUpdates(userInitiated: Boolean) {
         viewModelScope.launch {
+            if (!userInitiated && android.os.Build.FINGERPRINT.contains("robolectric", ignoreCase = true)) {
+                return@launch
+            }
             if (userInitiated) {
                 repo.setSkippedUpdateTag("")
             }
@@ -214,6 +217,9 @@ class MainViewModel @JvmOverloads constructor(
                 val shouldAutoShow = !userInitiated &&
                     settings.value.shouldAutoPromptUpdate(result.versionTag) &&
                     !_showTutorial.value &&
+                    !_showSettings.value &&
+                    !_showCharacterStudio.value &&
+                    !_showParentalDashboard.value &&
                     _currentScreen.value == AppScreen.MAIN_MENU
                 if (userInitiated || shouldAutoShow) {
                     _showSettings.value = false

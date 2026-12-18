@@ -272,6 +272,7 @@ class AdventureRenderer(
         Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
         GLES20.glUniformMatrix4fv(skyDomeShader.uMvpMatrix, 1, false, mvpMatrix, 0)
         GLES20.glUniform3f(skyDomeShader.uSunDir, sunDirX, sunDirY, sunDirZ)
+        GLES20.glUniform1f(skyDomeShader.uTime, world.worldTime)
         skyDomeMesh.draw(skyDomeShader.aPosition)
         GLES20.glEnable(GLES20.GL_CULL_FACE)
         GLES20.glDepthMask(true)
@@ -437,11 +438,15 @@ class AdventureRenderer(
             val raised = world.activeCheckpointId >= cp.id
             val flagY = if (raised) cp.y + 2.12f else cp.y + 1.08f
             val waveYaw = sin(world.worldTime * 5.2f + cp.id) * 14f
-            Math3D.setTransform(modelMatrix, cp.x + 0.52f, flagY, cp.z, rotYDeg = waveYaw, sx = 1.0f, sy = 0.58f, sz = 0.08f)
+            Math3D.setTransform(modelMatrix, cp.x + 0.52f, flagY, cp.z, rotYDeg = waveYaw, sx = 1.02f, sy = 0.60f, sz = 0.08f)
             if (raised) {
-                drawMesh(unitBoxMesh, textures.whiteTex, 0.16f, 0.86f, 0.42f, 0.22f, shadowPass)
+                drawMesh(unitBoxMesh, textures.whiteTex, 0.14f, 0.88f, 0.44f, 0.25f, shadowPass)
             } else {
-                drawMesh(unitBoxMesh, textures.whiteTex, 1.0f, 0.58f, 0.20f, 0.22f, shadowPass)
+                drawMesh(unitBoxMesh, textures.whiteTex, 1.0f, 0.55f, 0.18f, 0.25f, shadowPass)
+            }
+            if (!shadowPass) {
+                Math3D.setTransform(modelMatrix, cp.x + 0.52f, flagY, cp.z + 0.05f, rotYDeg = waveYaw, sx = 0.30f, sy = 0.30f, sz = 0.10f)
+                drawMesh(starMesh, textures.whiteTex, 1.0f, 0.94f, 0.30f, 0.55f, false)
             }
         }
 
@@ -941,14 +946,35 @@ class AdventureRenderer(
     private fun drawHeroOutlines() {
         GLES20.glUseProgram(outlineShader.programId)
         GLES20.glCullFace(GLES20.GL_FRONT)
-        GLES20.glUniform1f(outlineShader.uOutlineWidth, 0.032f)
-        GLES20.glUniform4f(outlineShader.uOutlineColor, 0.08f, 0.13f, 0.28f, 1f)
+        GLES20.glUniform1f(outlineShader.uOutlineWidth, 0.036f)
+        GLES20.glUniform4f(outlineShader.uOutlineColor, 0.06f, 0.10f, 0.24f, 1f)
         drawExplorerCharacter(shadowPass = false, outlinePass = true)
         if (world.selectedPet != com.example.data.PetCompanion.NONE) {
             drawPetCompanion(shadowPass = false, outlinePass = true)
         }
         if (world.partnerActive) {
             drawPartnerExplorer(shadowPass = false, outlinePass = true)
+        }
+        // Subtle toon outlines on Big Stars & Trampoline Caps for strong Nintendo Switch readability
+        for (i in LevelOneData.bigStars.indices) {
+            if (!world.collectedBigStars[i]) {
+                val st = LevelOneData.bigStars[i]
+                val bob = sin(world.worldTime * 3.0f + i) * 0.22f
+                val spin = (world.worldTime * 95f + i * 45f) % 360f
+                Math3D.setTransform(modelMatrix, st.x, st.y + bob, st.z, rotYDeg = spin, sx = 1.25f, sy = 1.25f, sz = 1.25f)
+                Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+                GLES20.glUniformMatrix4fv(outlineShader.uMvpMatrix, 1, false, mvpMatrix, 0)
+                starMesh.draw(outlineShader.aPosition, outlineShader.aNormal)
+            }
+        }
+        for (i in LevelOneData.trampolines.indices) {
+            val tr = LevelOneData.trampolines[i]
+            val comp = world.trampolineCompress[i]
+            val sy = 1.0f - comp * 0.38f
+            Math3D.setTransform(modelMatrix, tr.x, tr.y + 0.44f * sy, tr.z, sx = tr.radius * 2.15f, sy = 0.42f * sy, sz = tr.radius * 2.15f)
+            Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+            GLES20.glUniformMatrix4fv(outlineShader.uMvpMatrix, 1, false, mvpMatrix, 0)
+            smoothSphereMesh.draw(outlineShader.aPosition, outlineShader.aNormal)
         }
         GLES20.glCullFace(GLES20.GL_BACK)
     }
@@ -1001,6 +1027,27 @@ class AdventureRenderer(
             GLES20.glUniformMatrix4fv(unlitShader.uMvpMatrix, 1, false, mvpMatrix, 0)
             GLES20.glUniform4f(unlitShader.uColor, 0.05f, 0.10f, 0.22f, 0.34f * world.shadowScale)
             discMesh.draw(unlitShader.aPosition)
+        }
+
+        // Glowing Goal Portal Energy Rings & Core Disc
+        run {
+            val g = LevelOneData.goalGatePos
+            val pulse = 1.0f + 0.08f * sin(world.worldTime * 3.5f)
+            Math3D.setTransform(modelMatrix, g.x, g.y + 2.15f, g.z, rotXDeg = 90f, sx = 3.15f * pulse, sy = 1f, sz = 3.35f * pulse)
+            Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+            GLES20.glUniformMatrix4fv(unlitShader.uMvpMatrix, 1, false, mvpMatrix, 0)
+            GLES20.glUniform4f(unlitShader.uColor, 0.34f, 0.88f, 1.0f, 0.34f)
+            discMesh.draw(unlitShader.aPosition)
+
+            for (ringIdx in 0 until 2) {
+                val spin = world.worldTime * (65f + ringIdx * 45f)
+                val rs = (2.4f - ringIdx * 0.7f) * pulse
+                Math3D.setTransform(modelMatrix, g.x, g.y + 2.15f, g.z, rotXDeg = 90f, rotZDeg = spin, sx = rs, sy = 0.35f, sz = rs)
+                Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+                GLES20.glUniformMatrix4fv(unlitShader.uMvpMatrix, 1, false, mvpMatrix, 0)
+                GLES20.glUniform4f(unlitShader.uColor, if (ringIdx == 0) 0.55f else 1.0f, 0.96f, if (ringIdx == 0) 1.0f else 0.55f, 0.52f)
+                torusMesh.draw(unlitShader.aPosition)
+            }
         }
 
         // Swirling Wind Tunnel Rings

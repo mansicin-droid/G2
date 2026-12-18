@@ -1,7 +1,9 @@
 package com.example.modes.puzzle
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,10 +45,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.audio.SoundEffect
 import com.example.data.GameSettings
 import com.example.data.PetCompanion
@@ -87,11 +92,22 @@ fun PuzzleHubScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(listOf(Color(0xFFCCE7FF), SkyLight, Color(0xFFF3E8FF)))
-            )
-            .safeDrawingPadding()
+            .background(Color(0xFFCCE7FF))
     ) {
+        Image(
+            painter = painterResource(id = R.drawable.img_puzzle_cosmos_bg_1797601151046),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(listOf(Color(0x66192B68), Color(0x443B64B8), Color(0x771E1B52)))
+                )
+                .safeDrawingPadding()
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -207,6 +223,7 @@ fun PuzzleHubScreen(
                 }
             }
         }
+        }
     }
 }
 
@@ -284,15 +301,25 @@ private fun MemoryGamePane(
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = when {
-                                card.matched -> EmeraldGrass.copy(alpha = 0.22f)
+                                card.matched -> EmeraldGrass.copy(alpha = 0.90f)
                                 revealed -> Color.White
                                 hinted -> SunnyGold
                                 else -> CosmicNavy
                             },
-                            shadowElevation = 4.dp,
+                            shadowElevation = 6.dp,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
+                                .border(
+                                    width = 2.5.dp,
+                                    color = when {
+                                        card.matched -> Color.White
+                                        hinted -> Color.White
+                                        revealed -> SkyHorizon
+                                        else -> SunnyGold.copy(alpha = 0.65f)
+                                    },
+                                    shape = RoundedCornerShape(20.dp)
+                                )
                                 .testTag("memory_card_$idx")
                                 .clickable(enabled = !revealed && secondIdx < 0) {
                                     onPlaySound(SoundEffect.BUTTON)
@@ -450,9 +477,11 @@ private fun SlidingPuzzlePane(
                                         inPlace -> EmeraldGrass
                                         else -> SkyHorizon
                                     },
+                                    shadowElevation = 5.dp,
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
+                                        .border(2.dp, Color.White.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
                                         .testTag("slider_tile_$value")
                                         .clickable { tryMove(idx) }
                                 ) {

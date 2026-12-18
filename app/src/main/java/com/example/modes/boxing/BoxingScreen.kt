@@ -4,7 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,12 +56,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.audio.SoundEffect
 import com.example.data.BoxingRival
 import com.example.data.ExplorerCharacter
@@ -358,13 +367,24 @@ fun BoxingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(Color(0xFF14214A), Color(0xFF284794), Color(0xFF3E77CF))
-                )
-            )
-            .safeDrawingPadding()
+            .background(Color(0xFF14214A))
     ) {
+        Image(
+            painter = painterResource(id = R.drawable.img_boxing_arena_bg_1797601151213),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0x7A0D183A), Color(0x3819316E), Color(0x900B1330))
+                    )
+                )
+                .safeDrawingPadding()
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -499,124 +519,479 @@ fun BoxingScreen(
                     val h = size.height
                     val shakeX = if (screenShake > 0.2f) sin(animTime * 68f) * screenShake else 0f
                     val shakeY = if (screenShake > 0.2f) cos(animTime * 57f) * screenShake * 0.7f else 0f
+                    val ink = Color(0xFF121D3D)
 
-                    // Spotlight cones from stadium ceiling
+                    // Overhead Arena Spotlight Cones
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0x55FFF3B0), Color.Transparent),
-                            center = Offset(w * 0.5f, h * 0.45f),
-                            radius = h * 0.65f
+                            colors = listOf(Color(0x66FFF4B8), Color(0x227BD4FF), Color.Transparent),
+                            center = Offset(w * 0.5f, h * 0.42f),
+                            radius = h * 0.72f
                         ),
-                        radius = h * 0.65f,
-                        center = Offset(w * 0.5f, h * 0.45f)
+                        radius = h * 0.72f,
+                        center = Offset(w * 0.5f, h * 0.42f)
                     )
 
-                    // Ring Canvas Mat + Corner Posts
+                    // 3D Perspective Ring Apron & Mat
+                    val ringTop = h * 0.56f + shakeY
+                    val ringBot = h * 0.94f + shakeY
+                    val matPath = Path().apply {
+                        moveTo(w * 0.14f + shakeX, ringTop)
+                        lineTo(w * 0.86f + shakeX, ringTop)
+                        lineTo(w * 0.93f + shakeX, ringBot - h * 0.08f)
+                        lineTo(w * 0.07f + shakeX, ringBot - h * 0.08f)
+                        close()
+                    }
+                    // Apron front skirt
                     drawRoundRect(
-                        color = Color(0xFF4795E8),
-                        topLeft = Offset(w * 0.08f + shakeX, h * 0.56f + shakeY),
-                        size = Size(w * 0.84f, h * 0.38f),
-                        cornerRadius = CornerRadius(36f, 36f)
+                        color = Color(0xFF254B8E),
+                        topLeft = Offset(w * 0.07f + shakeX, ringBot - h * 0.11f),
+                        size = Size(w * 0.86f, h * 0.12f),
+                        cornerRadius = CornerRadius(22f, 22f)
                     )
                     drawRoundRect(
-                        color = Color(0xFF8BE2FF),
-                        topLeft = Offset(w * 0.11f + shakeX, h * 0.59f + shakeY),
-                        size = Size(w * 0.78f, h * 0.30f),
-                        cornerRadius = CornerRadius(28f, 28f)
+                        color = ink,
+                        topLeft = Offset(w * 0.07f + shakeX, ringBot - h * 0.11f),
+                        size = Size(w * 0.86f, h * 0.12f),
+                        cornerRadius = CornerRadius(22f, 22f),
+                        style = Stroke(width = 4.5f)
                     )
-                    for (ry in listOf(0.47f, 0.56f)) {
+                    // Bright gradient mat
+                    drawPath(
+                        path = matPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color(0xFF66C9FF), Color(0xFF3E95EC)),
+                            startY = ringTop,
+                            endY = ringBot
+                        )
+                    )
+                    drawPath(path = matPath, color = ink, style = Stroke(width = 5f, join = StrokeJoin.Round))
+
+                    // Center ring star emblem
+                    drawOval(
+                        color = Color(0x44FFFFFF),
+                        topLeft = Offset(w * 0.38f + shakeX, h * 0.65f + shakeY),
+                        size = Size(w * 0.24f, h * 0.14f)
+                    )
+                    drawOval(
+                        color = SunnyGold.copy(alpha = 0.75f),
+                        topLeft = Offset(w * 0.38f + shakeX, h * 0.65f + shakeY),
+                        size = Size(w * 0.24f, h * 0.14f),
+                        style = Stroke(width = 4f)
+                    )
+
+                    // Rear Corner Turnbuckle Posts & Triple Ring Ropes
+                    val ropeColors = listOf(CoralAction, SunnyGold, Color.White)
+                    for ((idx, ry) in listOf(0.36f, 0.45f, 0.54f).withIndex()) {
                         drawLine(
-                            color = SunnyGold,
-                            start = Offset(w * 0.10f + shakeX, h * ry + shakeY),
-                            end = Offset(w * 0.90f + shakeX, h * ry + shakeY),
-                            strokeWidth = 7f
+                            color = ink,
+                            start = Offset(w * 0.13f + shakeX, h * ry + shakeY),
+                            end = Offset(w * 0.87f + shakeX, h * ry + shakeY),
+                            strokeWidth = 9.5f,
+                            cap = StrokeCap.Round
+                        )
+                        drawLine(
+                            color = ropeColors[idx],
+                            start = Offset(w * 0.13f + shakeX, h * ry + shakeY),
+                            end = Offset(w * 0.87f + shakeX, h * ry + shakeY),
+                            strokeWidth = 5f,
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    for (side in listOf(0.13f to SkyHorizon, 0.87f to CoralAction)) {
+                        val postX = w * side.first + shakeX
+                        drawRoundRect(
+                            color = side.second,
+                            topLeft = Offset(postX - h * 0.025f, h * 0.32f + shakeY),
+                            size = Size(h * 0.05f, h * 0.28f),
+                            cornerRadius = CornerRadius(12f, 12f)
+                        )
+                        drawRoundRect(
+                            color = ink,
+                            topLeft = Offset(postX - h * 0.025f, h * 0.32f + shakeY),
+                            size = Size(h * 0.05f, h * 0.28f),
+                            cornerRadius = CornerRadius(12f, 12f),
+                            style = Stroke(width = 4f)
                         )
                     }
 
-                    // Player Hero Fighter (Left)
-                    val bobP = sin(animTime * 5.2f) * (h * 0.015f)
-                    val px = w * 0.31f + animPlayerPunch * (w * 0.15f) + shakeX
+                    // ================= PLAYER HERO FIGHTER (LEFT) =================
+                    val bobP = sin(animTime * 5.2f) * (h * 0.016f)
+                    val px = w * 0.31f + animPlayerPunch * (w * 0.16f) + shakeX
                     val py = h * 0.46f + bobP + shakeY
 
-                    // Shadow
-                    drawOval(Color(0x330B1430), topLeft = Offset(px - h * 0.18f, h * 0.66f + shakeY), size = Size(h * 0.36f, h * 0.08f))
-                    // Hero Cape / Jet flame
-                    if (settings.character == ExplorerCharacter.ATLAS) {
-                        drawCircle(Color(0xFFFF922E), radius = h * 0.08f, center = Offset(px - h * 0.18f, py + h * 0.08f))
-                    } else if (settings.character == ExplorerCharacter.MINA) {
-                        drawCircle(Color(0xFFFF6EC7), radius = h * 0.11f, center = Offset(px - h * 0.14f, py + h * 0.07f))
+                    // Ground shadow
+                    drawOval(
+                        color = Color(0x4409122B),
+                        topLeft = Offset(px - h * 0.20f, h * 0.72f + shakeY),
+                        size = Size(h * 0.40f, h * 0.085f)
+                    )
+
+                    // Character-specific cape / jetpack flame behind torso
+                    when (settings.character) {
+                        ExplorerCharacter.ATLAS -> {
+                            val flame = h * (0.07f + 0.02f * sin(animTime * 22f))
+                            drawRoundRect(
+                                color = Color(0xFF47608E),
+                                topLeft = Offset(px - h * 0.18f, py - h * 0.03f),
+                                size = Size(h * 0.10f, h * 0.18f),
+                                cornerRadius = CornerRadius(14f, 14f)
+                            )
+                            drawCircle(Color(0xFFFF7A1A), radius = flame, center = Offset(px - h * 0.15f, py + h * 0.16f))
+                            drawCircle(SunnyGold, radius = flame * 0.55f, center = Offset(px - h * 0.15f, py + h * 0.15f))
+                        }
+                        ExplorerCharacter.MINA -> {
+                            val cape = Path().apply {
+                                moveTo(px - h * 0.05f, py - h * 0.03f)
+                                lineTo(px - h * 0.26f, py + h * 0.16f + bobP * 0.6f)
+                                lineTo(px - h * 0.10f, py + h * 0.21f)
+                                close()
+                            }
+                            drawPath(cape, Brush.linearGradient(listOf(Color(0xFFFF6EC7), Color(0xFF7B61FF), SkyHorizon)))
+                            drawPath(cape, ink, style = Stroke(width = 4f, join = StrokeJoin.Round))
+                        }
+                        ExplorerCharacter.ELIF -> {
+                            val cape = Path().apply {
+                                moveTo(px - h * 0.05f, py - h * 0.02f)
+                                lineTo(px - h * 0.24f, py + h * 0.17f + bobP * 0.6f)
+                                lineTo(px - h * 0.09f, py + h * 0.20f)
+                                close()
+                            }
+                            drawPath(cape, Color(0xFFFF4D9E))
+                            drawPath(cape, ink, style = Stroke(width = 4f, join = StrokeJoin.Round))
+                        }
+                        ExplorerCharacter.KAAN -> {
+                            val cape = Path().apply {
+                                moveTo(px - h * 0.05f, py - h * 0.02f)
+                                lineTo(px - h * 0.24f, py + h * 0.17f + bobP * 0.6f)
+                                lineTo(px - h * 0.09f, py + h * 0.20f)
+                                close()
+                            }
+                            drawPath(cape, SunnyGold)
+                            drawPath(cape, ink, style = Stroke(width = 4f, join = StrokeJoin.Round))
+                        }
                     }
-                    // Torso + Head
-                    drawCircle(settings.outfit.primaryColor, radius = h * 0.18f, center = Offset(px, py + h * 0.06f))
+
+                    // Articulated Legs & Boots
+                    for (legSide in listOf(-1f, 1f)) {
+                        val lx = px + legSide * h * 0.075f
+                        drawRoundRect(
+                            color = Color(0xFF284688),
+                            topLeft = Offset(lx - h * 0.045f, py + h * 0.14f),
+                            size = Size(h * 0.09f, h * 0.12f),
+                            cornerRadius = CornerRadius(14f, 14f)
+                        )
+                        drawRoundRect(
+                            color = ink,
+                            topLeft = Offset(lx - h * 0.045f, py + h * 0.14f),
+                            size = Size(h * 0.09f, h * 0.12f),
+                            cornerRadius = CornerRadius(14f, 14f),
+                            style = Stroke(width = 4f)
+                        )
+                        drawOval(
+                            color = Color.White,
+                            topLeft = Offset(lx - h * 0.048f, py + h * 0.23f),
+                            size = Size(h * 0.12f, h * 0.055f)
+                        )
+                        drawOval(
+                            color = ink,
+                            topLeft = Offset(lx - h * 0.048f, py + h * 0.23f),
+                            size = Size(h * 0.12f, h * 0.055f),
+                            style = Stroke(width = 3.5f)
+                        )
+                    }
+
+                    // Rear guard glove
+                    drawCartoonGlove(
+                        center = Offset(px + h * 0.11f, py + h * 0.08f),
+                        radius = h * 0.075f,
+                        baseColor = if (playerGuarding) SkyHorizon else Color(0xFFFFB627),
+                        ink = ink,
+                        cuffRight = false
+                    )
+
+                    // Shaded Torso Jersey + Belt
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.45f), settings.outfit.primaryColor),
+                            center = Offset(px - h * 0.04f, py - h * 0.02f),
+                            radius = h * 0.22f
+                        ),
+                        radius = h * 0.165f,
+                        center = Offset(px, py + h * 0.04f)
+                    )
+                    drawCircle(color = settings.outfit.primaryColor, radius = h * 0.165f, center = Offset(px, py + h * 0.04f), alpha = 0.55f)
+                    drawCircle(color = ink, radius = h * 0.165f, center = Offset(px, py + h * 0.04f), style = Stroke(width = 4.5f))
+                    // Championship belt
+                    drawRoundRect(
+                        color = SunnyGold,
+                        topLeft = Offset(px - h * 0.145f, py + h * 0.11f),
+                        size = Size(h * 0.29f, h * 0.042f),
+                        cornerRadius = CornerRadius(10f, 10f)
+                    )
+                    drawRoundRect(
+                        color = ink,
+                        topLeft = Offset(px - h * 0.145f, py + h * 0.11f),
+                        size = Size(h * 0.29f, h * 0.042f),
+                        cornerRadius = CornerRadius(10f, 10f),
+                        style = Stroke(width = 3.5f)
+                    )
+
+                    // Hair Buns for Elif/Mina
                     if (settings.character == ExplorerCharacter.ELIF || settings.character == ExplorerCharacter.MINA) {
-                        drawCircle(Color(0xFF4A2B1D), radius = h * 0.07f, center = Offset(px - h * 0.10f, py - h * 0.12f))
+                        val hairCol = if (settings.character == ExplorerCharacter.MINA) Color(0xFF7B3EC4) else Color(0xFF4A2B1D)
+                        drawCircle(hairCol, radius = h * 0.068f, center = Offset(px - h * 0.11f, py - h * 0.18f))
+                        drawCircle(ink, radius = h * 0.068f, center = Offset(px - h * 0.11f, py - h * 0.18f), style = Stroke(width = 4f))
                     }
-                    drawCircle(Color(0xFFFFD8B8), radius = h * 0.13f, center = Offset(px, py - h * 0.12f))
+
+                    // Rounded Expressive Head
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0xFFFFEAD7), Color(0xFFFFC79E)),
+                            center = Offset(px - h * 0.03f, py - h * 0.18f),
+                            radius = h * 0.18f
+                        ),
+                        radius = h * 0.132f,
+                        center = Offset(px, py - h * 0.14f)
+                    )
+                    drawCircle(ink, radius = h * 0.132f, center = Offset(px, py - h * 0.14f), style = Stroke(width = 4.5f))
+
+                    // Hero Hair / Cap / Visor
                     if (settings.character == ExplorerCharacter.ATLAS) {
                         drawRoundRect(
-                            color = Color(0xFF28B5FF),
-                            topLeft = Offset(px + h * 0.01f, py - h * 0.16f),
-                            size = Size(h * 0.12f, h * 0.06f),
-                            cornerRadius = CornerRadius(10f, 10f)
+                            color = Color(0xFF17C3FF),
+                            topLeft = Offset(px - h * 0.01f, py - h * 0.19f),
+                            size = Size(h * 0.145f, h * 0.065f),
+                            cornerRadius = CornerRadius(12f, 12f)
+                        )
+                        drawRoundRect(
+                            color = ink,
+                            topLeft = Offset(px - h * 0.01f, py - h * 0.19f),
+                            size = Size(h * 0.145f, h * 0.065f),
+                            cornerRadius = CornerRadius(12f, 12f),
+                            style = Stroke(width = 3.5f)
                         )
                     } else {
-                        drawCircle(CosmicNavy, radius = h * 0.02f, center = Offset(px + h * 0.06f, py - h * 0.13f))
-                    }
-                    // Guard shield aura
-                    if (playerGuarding) {
-                        drawCircle(
-                            color = SkyHorizon.copy(alpha = 0.32f),
-                            radius = h * 0.28f,
-                            center = Offset(px + h * 0.06f, py)
+                        // Expressive eye + shine + determined eyebrow
+                        drawOval(Color.White, topLeft = Offset(px + h * 0.035f, py - h * 0.185f), size = Size(h * 0.048f, h * 0.056f))
+                        drawCircle(ink, radius = h * 0.018f, center = Offset(px + h * 0.063f, py - h * 0.155f))
+                        drawCircle(Color.White, radius = h * 0.007f, center = Offset(px + h * 0.068f, py - h * 0.163f))
+                        drawCircle(Color(0x55FF728A), radius = h * 0.025f, center = Offset(px + h * 0.035f, py - h * 0.115f))
+                        drawLine(
+                            color = ink,
+                            start = Offset(px + h * 0.028f, py - h * 0.205f),
+                            end = Offset(px + h * 0.095f, py - h * 0.185f),
+                            strokeWidth = 4.5f,
+                            cap = StrokeCap.Round
                         )
-                        drawCircle(
-                            color = SkyHorizon,
-                            radius = h * 0.28f,
-                            center = Offset(px + h * 0.06f, py),
-                            style = Stroke(width = 6f)
-                        )
-                    }
-                    // Oversized Soft Foam Glove (Player)
-                    val gloveX = px + h * 0.20f + animPlayerPunch * (h * 0.22f)
-                    val gloveY = if (playerGuarding) py - h * 0.06f else py + h * 0.03f
-                    drawCircle(if (playerGuarding) SkyHorizon else SunnyGold, radius = h * 0.105f, center = Offset(gloveX, gloveY))
-                    drawCircle(Color.White.copy(alpha = 0.65f), radius = h * 0.036f, center = Offset(gloveX - h * 0.03f, gloveY - h * 0.03f))
-
-                    // Rival Bot Fighter (Right)
-                    val bobB = sin(animTime * 4.8f + 1.5f) * (h * 0.015f)
-                    val bx = w * 0.69f - animBotPunch * (w * 0.15f) + shakeX
-                    val by = h * 0.46f + bobB + shakeY
-
-                    drawOval(Color(0x330B1430), topLeft = Offset(bx - h * 0.18f, h * 0.66f + shakeY), size = Size(h * 0.36f, h * 0.08f))
-                    drawCircle(
-                        color = if (botWindup) Color(0xFFFF8A33) else selectedRival.bodyColor,
-                        radius = h * 0.19f,
-                        center = Offset(bx, by + h * 0.05f)
-                    )
-                    drawCircle(Color(0xFFE6F4FF), radius = h * 0.13f, center = Offset(bx, by - h * 0.13f))
-                    // Robot Visor
-                    drawRoundRect(
-                        color = CosmicNavy,
-                        topLeft = Offset(bx - h * 0.10f, by - h * 0.16f),
-                        size = Size(h * 0.14f, h * 0.06f),
-                        cornerRadius = CornerRadius(8f, 8f)
-                    )
-                    // Dizzy Orbiting Stars above rival when countered!
-                    if (botDizzy) {
-                        for (sIdx in 0 until 3) {
-                            val a = animTime * 7f + sIdx * 2.09f
-                            drawCircle(
-                                color = SunnyGold,
-                                radius = h * 0.025f,
-                                center = Offset(bx + cos(a) * h * 0.14f, by - h * 0.30f + sin(a) * h * 0.04f)
+                        if (settings.character == ExplorerCharacter.KAAN) {
+                            drawArc(
+                                color = Color(0xFF42281A),
+                                startAngle = 185f,
+                                sweepAngle = 170f,
+                                useCenter = true,
+                                topLeft = Offset(px - h * 0.132f, py - h * 0.275f),
+                                size = Size(h * 0.264f, h * 0.16f)
                             )
                         }
                     }
+
+                    // Guard shield dome
+                    if (playerGuarding) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0x557AE3FF), Color(0x2200A6FF)),
+                                center = Offset(px + h * 0.07f, py),
+                                radius = h * 0.29f
+                            ),
+                            radius = h * 0.29f,
+                            center = Offset(px + h * 0.07f, py)
+                        )
+                        drawCircle(
+                            color = SkyHorizon,
+                            radius = h * 0.29f,
+                            center = Offset(px + h * 0.07f, py),
+                            style = Stroke(width = 6f)
+                        )
+                    }
+
+                    // Front Oversized Foam Boxing Glove + Motion Trail
+                    val gloveX = px + h * 0.21f + animPlayerPunch * (h * 0.23f)
+                    val gloveY = if (playerGuarding) py - h * 0.06f else py + h * 0.02f
+                    if (animPlayerPunch > 0.18f) {
+                        for (t in 1..3) {
+                            drawLine(
+                                color = SunnyGold.copy(alpha = 0.7f - t * 0.18f),
+                                start = Offset(gloveX - h * (0.08f + t * 0.06f), gloveY + (t - 2) * h * 0.04f),
+                                end = Offset(gloveX - h * 0.04f, gloveY + (t - 2) * h * 0.04f),
+                                strokeWidth = 6f,
+                                cap = StrokeCap.Round
+                            )
+                        }
+                    }
+                    drawCartoonGlove(
+                        center = Offset(gloveX, gloveY),
+                        radius = h * 0.105f,
+                        baseColor = if (playerGuarding) SkyHorizon else SunnyGold,
+                        ink = ink,
+                        cuffRight = false
+                    )
+
+                    // ================= RIVAL BOT FIGHTER (RIGHT) =================
+                    val bobB = sin(animTime * 4.8f + 1.5f) * (h * 0.016f)
+                    val bx = w * 0.69f - animBotPunch * (w * 0.16f) + shakeX
+                    val by = h * 0.46f + bobB + shakeY
+                    val rivalCoreColor = if (botWindup) Color(0xFFFF8A33) else selectedRival.bodyColor
+
+                    // Ground shadow
+                    drawOval(
+                        color = Color(0x4409122B),
+                        topLeft = Offset(bx - h * 0.20f, h * 0.72f + shakeY),
+                        size = Size(h * 0.40f, h * 0.085f)
+                    )
+
+                    // Robot Legs
+                    for (legSide in listOf(-1f, 1f)) {
+                        val lx = bx + legSide * h * 0.075f
+                        drawRoundRect(
+                            color = Color(0xFF4F6286),
+                            topLeft = Offset(lx - h * 0.045f, by + h * 0.14f),
+                            size = Size(h * 0.09f, h * 0.12f),
+                            cornerRadius = CornerRadius(10f, 10f)
+                        )
+                        drawRoundRect(
+                            color = ink,
+                            topLeft = Offset(lx - h * 0.045f, by + h * 0.14f),
+                            size = Size(h * 0.09f, h * 0.12f),
+                            cornerRadius = CornerRadius(10f, 10f),
+                            style = Stroke(width = 4f)
+                        )
+                        drawRoundRect(
+                            color = rivalCoreColor,
+                            topLeft = Offset(lx - h * 0.065f, by + h * 0.23f),
+                            size = Size(h * 0.12f, h * 0.05f),
+                            cornerRadius = CornerRadius(12f, 12f)
+                        )
+                        drawRoundRect(
+                            color = ink,
+                            topLeft = Offset(lx - h * 0.065f, by + h * 0.23f),
+                            size = Size(h * 0.12f, h * 0.05f),
+                            cornerRadius = CornerRadius(12f, 12f),
+                            style = Stroke(width = 3.5f)
+                        )
+                    }
+
+                    // Rival Chassis Torso + Power Core
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), rivalCoreColor)),
+                        topLeft = Offset(bx - h * 0.165f, by - h * 0.10f),
+                        size = Size(h * 0.33f, h * 0.28f),
+                        cornerRadius = CornerRadius(44f, 44f)
+                    )
+                    drawRoundRect(
+                        color = rivalCoreColor,
+                        topLeft = Offset(bx - h * 0.165f, by - h * 0.10f),
+                        size = Size(h * 0.33f, h * 0.28f),
+                        cornerRadius = CornerRadius(44f, 44f),
+                        alpha = 0.45f
+                    )
+                    drawRoundRect(
+                        color = ink,
+                        topLeft = Offset(bx - h * 0.165f, by - h * 0.10f),
+                        size = Size(h * 0.33f, h * 0.28f),
+                        cornerRadius = CornerRadius(44f, 44f),
+                        style = Stroke(width = 4.5f)
+                    )
+                    drawCircle(Color(0xFF8EF6FF), radius = h * 0.048f, center = Offset(bx, by + h * 0.04f))
+                    drawCircle(ink, radius = h * 0.048f, center = Offset(bx, by + h * 0.04f), style = Stroke(width = 3.5f))
+
+                    // Robot Antenna
+                    drawLine(
+                        color = ink,
+                        start = Offset(bx, by - h * 0.26f),
+                        end = Offset(bx, by - h * 0.33f),
+                        strokeWidth = 5f,
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(
+                        color = if (botWindup) Color(0xFFFF5533) else SunnyGold,
+                        radius = h * 0.026f,
+                        center = Offset(bx, by - h * 0.34f)
+                    )
+
+                    // Robot Head Dome + LED Visor
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFCCE1FA))),
+                        topLeft = Offset(bx - h * 0.135f, by - h * 0.27f),
+                        size = Size(h * 0.27f, h * 0.20f),
+                        cornerRadius = CornerRadius(38f, 38f)
+                    )
+                    drawRoundRect(
+                        color = ink,
+                        topLeft = Offset(bx - h * 0.135f, by - h * 0.27f),
+                        size = Size(h * 0.27f, h * 0.20f),
+                        cornerRadius = CornerRadius(38f, 38f),
+                        style = Stroke(width = 4.5f)
+                    )
+                    drawRoundRect(
+                        color = CosmicNavy,
+                        topLeft = Offset(bx - h * 0.11f, by - h * 0.21f),
+                        size = Size(h * 0.165f, h * 0.072f),
+                        cornerRadius = CornerRadius(12f, 12f)
+                    )
+                    // Expressive LED Visor Eyes
+                    val ledColor = when {
+                        botDizzy -> SunnyGold
+                        botWindup -> Color(0xFFFF5D3B)
+                        else -> Color(0xFF3BF2FF)
+                    }
+                    if (botDizzy) {
+                        drawCircle(ledColor, radius = h * 0.017f, center = Offset(bx - h * 0.06f, by - h * 0.175f), style = Stroke(width = 3f))
+                        drawCircle(ledColor, radius = h * 0.017f, center = Offset(bx + h * 0.005f, by - h * 0.175f), style = Stroke(width = 3f))
+                    } else {
+                        drawCircle(ledColor, radius = h * 0.016f, center = Offset(bx - h * 0.06f, by - h * 0.175f))
+                        drawCircle(ledColor, radius = h * 0.016f, center = Offset(bx + h * 0.005f, by - h * 0.175f))
+                    }
+
+                    // Dizzy Orbiting Stars above rival when countered!
+                    if (botDizzy) {
+                        for (sIdx in 0 until 4) {
+                            val a = animTime * 7f + sIdx * 1.57f
+                            drawCircle(
+                                color = SunnyGold,
+                                radius = h * 0.026f,
+                                center = Offset(bx + cos(a) * h * 0.15f, by - h * 0.34f + sin(a) * h * 0.045f)
+                            )
+                            drawCircle(
+                                color = ink,
+                                radius = h * 0.026f,
+                                center = Offset(bx + cos(a) * h * 0.15f, by - h * 0.34f + sin(a) * h * 0.045f),
+                                style = Stroke(width = 2.5f)
+                            )
+                        }
+                    }
+
                     // Rival Soft Foam Glove
-                    val bGloveX = bx - h * 0.21f - animBotPunch * (h * 0.22f)
-                    val bGloveY = if (botWindup) by - h * 0.09f else by + h * 0.03f
-                    drawCircle(selectedRival.gloveColor, radius = h * 0.105f, center = Offset(bGloveX, bGloveY))
-                    drawCircle(Color.White.copy(alpha = 0.55f), radius = h * 0.035f, center = Offset(bGloveX - h * 0.025f, bGloveY - h * 0.025f))
+                    val bGloveX = bx - h * 0.21f - animBotPunch * (h * 0.23f)
+                    val bGloveY = if (botWindup) by - h * 0.09f else by + h * 0.02f
+                    if (animBotPunch > 0.18f) {
+                        for (t in 1..3) {
+                            drawLine(
+                                color = selectedRival.gloveColor.copy(alpha = 0.7f - t * 0.18f),
+                                start = Offset(bGloveX + h * 0.04f, bGloveY + (t - 2) * h * 0.04f),
+                                end = Offset(bGloveX + h * (0.08f + t * 0.06f), bGloveY + (t - 2) * h * 0.04f),
+                                strokeWidth = 6f,
+                                cap = StrokeCap.Round
+                            )
+                        }
+                    }
+                    drawCartoonGlove(
+                        center = Offset(bGloveX, bGloveY),
+                        radius = h * 0.105f,
+                        baseColor = selectedRival.gloveColor,
+                        ink = ink,
+                        cuffRight = true
+                    )
 
                     // Expanding Impact Shockwave Rings
                     rings.forEach { ring ->
@@ -625,7 +1000,7 @@ fun BoxingScreen(
                             color = ring.color.copy(alpha = (1f - frac) * 0.85f),
                             radius = h * 0.08f + ring.maxRadius * w * frac,
                             center = Offset(ring.x * w, ring.y * h),
-                            style = Stroke(width = 8f * (1f - frac) + 2f)
+                            style = Stroke(width = 9f * (1f - frac) + 2f)
                         )
                     }
 
@@ -768,5 +1143,45 @@ fun BoxingScreen(
                 }
             }
         }
+        }
     }
+}
+
+private fun DrawScope.drawCartoonGlove(
+    center: Offset,
+    radius: Float,
+    baseColor: Color,
+    ink: Color,
+    cuffRight: Boolean
+) {
+    val cuffX = if (cuffRight) center.x + radius * 0.45f else center.x - radius * 0.95f
+    drawRoundRect(
+        color = Color.White,
+        topLeft = Offset(cuffX, center.y - radius * 0.48f),
+        size = Size(radius * 0.56f, radius * 0.96f),
+        cornerRadius = CornerRadius(10f, 10f)
+    )
+    drawRoundRect(
+        color = ink,
+        topLeft = Offset(cuffX, center.y - radius * 0.48f),
+        size = Size(radius * 0.56f, radius * 0.96f),
+        cornerRadius = CornerRadius(10f, 10f),
+        style = Stroke(width = 3.5f)
+    )
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color.White.copy(alpha = 0.65f), baseColor),
+            center = Offset(center.x - radius * 0.30f, center.y - radius * 0.32f),
+            radius = radius * 1.4f
+        ),
+        radius = radius,
+        center = center
+    )
+    drawCircle(color = baseColor, radius = radius, center = center, alpha = 0.45f)
+    drawCircle(color = ink, radius = radius, center = center, style = Stroke(width = 4.5f))
+    drawCircle(
+        color = Color.White.copy(alpha = 0.72f),
+        radius = radius * 0.28f,
+        center = Offset(center.x - radius * 0.28f, center.y - radius * 0.30f)
+    )
 }

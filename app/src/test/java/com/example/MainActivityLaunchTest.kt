@@ -2,6 +2,7 @@ package com.example
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -20,7 +21,9 @@ class MainActivityLaunchTest {
 
     @Test
     fun mainActivityLaunchesAndNavigatesToMenuAndSettingsWithoutCrashing() {
-        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("tutorial_overlay").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("tutorial_overlay").assertIsDisplayed()
 
         // Step through the 3 tutorial pages to reach the Main Menu
